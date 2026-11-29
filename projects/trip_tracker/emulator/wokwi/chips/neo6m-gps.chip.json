@@ -1,0 +1,12 @@
+{
+  "name": "NEO-6M GPS (sim)",
+  "author": "sensor-for-cars",
+  "pins": ["VCC", "GND", "TX", "RX"],
+  "controls": [
+    { "id": "fix", "label": "GPS fix (0=none, 1=fix)", "type": "range", "min": 0, "max": 1, "step": 1 },
+    { "id": "speed", "label": "Speed (km/h)", "type": "range", "min": 0, "max": 200, "step": 1 },
+    { "id": "course", "label": "Course (deg)", "type": "range", "min": 0, "max": 359, "step": 1 },
+    { "id": "sats", "label": "Satellites", "type": "range", "min": 0, "max": 12, "step": 1 },
+    { "id": "silent", "label": "Silent, stop emitting (0/1)", "type": "range", "min": 0, "max": 1, "step": 1 }
+  ]
+}

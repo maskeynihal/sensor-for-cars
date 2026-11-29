@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>trip_tracker: interactive explainer</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --fg-fb: #1b1f24; --mut-fb: #5b6470; --bd-fb: #c9ced6; --bg-fb: #ffffff;
+    --fg: var(--foreground, var(--fg-fb));
+    --mut: var(--muted-foreground, var(--mut-fb));
+    --bd: var(--border, var(--bd-fb));
+    --bg: var(--background, var(--bg-fb));
+    --cd: var(--card, rgba(127,127,127,.06));
+    --pri: var(--primary, #2563eb);
+    --hot: var(--destructive, #dc2626);
+    --warn: var(--warning, #d97706);
+    --ok: var(--success, #16a34a);
+    --rad: var(--radius, 10px);
+    --mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    --n-3v3: #f76b15; --n-5v: #e5484d; --n-gnd: #8b8d98; --n-tx: #14b8a6; --n-rx: #94a3b8;
+    --n-x: #8e4ec6; --n-y: #30a46c; --n-z: #a16207; --n-sda: #3e63dd; --n-scl: #d4a30a; --n-led: #e93d82;
+    --n-v12: #dc2626; --n-vprot: #c026d3; --n-vdiv: #0891b2; --n-vsense: #3e63dd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg-fb: #e6e8eb; --mut-fb: #a3abb6; --bd-fb: #3a404a; --bg-fb: #15181d; }
+  }
+  * { box-sizing: border-box; }
+  body { font-family: var(--font-sans, system-ui, -apple-system, Segoe UI, sans-serif); color: var(--fg); background: var(--bg); margin: 0; line-height: 1.5; padding: 0 12px 40px; }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; margin: .4rem 0 .3rem; }
+  h2 { font-size: 1.12rem; margin: 1.6rem 0 .5rem; scroll-margin-top: 12px; }
+  h3 { font-size: .98rem; margin: .2rem 0 .3rem; }
+  p { margin: .35rem 0; }
+  a { color: var(--pri); }
+  .sub { color: var(--mut); font-size: .92rem; }
+  code, kbd { font-family: var(--mono); font-size: .86em; }
+  .topnav { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 10px 0; border-bottom: 1px solid var(--bd); margin-bottom: 8px; }
+  .topnav a { padding: 5px 11px; border-radius: 8px; border: 1px solid var(--bd); text-decoration: none; color: var(--fg); font-size: .88rem; }
+  .topnav a[aria-current="page"] { background: var(--pri); border-color: var(--pri); color: var(--primary-foreground, #fff); }
+  .topnav a:hover { border-color: var(--pri); }
+  .box { background: var(--cd); border: 1px solid var(--bd); border-radius: var(--rad); padding: 14px; margin: 10px 0; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .warn { border-left: 4px solid var(--hot); padding: 8px 12px; background: var(--cd); border-radius: 6px; margin: 8px 0; font-size: .92rem; }
+  .note { border-left: 4px solid var(--pri); padding: 8px 12px; background: var(--cd); border-radius: 6px; margin: 8px 0; font-size: .92rem; }
+  .assume { border-left: 4px solid var(--warn); padding: 8px 12px; background: var(--cd); border-radius: 6px; margin: 8px 0; font-size: .88rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 10px 0; }
+  button, select, textarea, input[type=number] { font: inherit; font-size: .88rem; padding: 6px 11px; border-radius: 8px; border: 1px solid var(--bd); background: transparent; color: var(--fg); }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--pri); }
+  button[aria-pressed="true"], button[aria-selected="true"] { background: var(--pri); border-color: var(--pri); color: var(--primary-foreground, #fff); }
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--ring, var(--pri)); outline-offset: 2px; }
+  label { font-size: .88rem; }
+  input[type=range] { width: 220px; max-width: 100%; vertical-align: middle; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  td, th { border-bottom: 1px solid var(--bd); padding: 5px 6px; text-align: left; vertical-align: top; }
+  th { color: var(--mut); font-weight: 600; }
+  .tscroll { overflow-x: auto; }
+  pre { font-family: var(--mono); font-size: .84rem; background: var(--cd); border: 1px solid var(--bd); border-radius: 8px; padding: 10px 12px; overflow-x: auto; margin: 6px 0; white-space: pre; }
+  .pill { display: inline-block; font-size: .75rem; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--bd); color: var(--mut); }
+  .st-ok { color: var(--ok); } .st-warn { color: var(--warn); } .st-bad { color: var(--hot); }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .hidden { display: none !important; }
+  .scrollx { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  svg { color: var(--fg); }
+  svg text { fill: var(--fg); font-family: inherit; }
+  @media (max-width: 600px) { body { padding: 0 8px 30px; } h1 { font-size: 1.2rem; } }
+  .tscroll table { min-width: 560px; }
+
+  .toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .toc a { font-size: .85rem; padding: 3px 10px; border: 1px solid var(--bd); border-radius: 99px; text-decoration: none; color: var(--fg); }
+  .toc a:hover { border-color: var(--pri); }
+  .readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+  .ro { border: 1px solid var(--bd); border-radius: var(--rad); padding: 8px 10px; }
+  .ro .k { font-size: .76rem; color: var(--mut); }
+  .ro .v { font-family: var(--mono); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+  .ctl { display: grid; grid-template-columns: 170px minmax(120px, 280px) 90px; gap: 4px 10px; align-items: center; margin: 4px 0; }
+  .ctl output { font-family: var(--mono); font-size: .86rem; }
+  @media (max-width: 600px) { .ctl { grid-template-columns: 1fr 1fr; } .ctl input[type=range] { grid-column: 1 / 3; width: 100%; } }
+  .meter { position: relative; height: 16px; background: linear-gradient(90deg, rgba(220,38,38,.18) 0 4.5%, transparent 4.5% 90%, rgba(220,38,38,.18) 90% 100%); border: 1px solid var(--bd); border-radius: 4px; min-width: 180px; }
+  .meter i { position: absolute; top: -3px; width: 3px; height: 20px; background: var(--pri); border-radius: 2px; }
+  .meter b { position: absolute; top: 0; width: 1px; height: 16px; background: var(--mut); opacity: .8; }
+  .meter u { position: absolute; top: 0; width: 1px; height: 16px; background: var(--warn); }
+  canvas { width: 100%; display: block; border: 1px solid var(--bd); border-radius: var(--rad); }
+  .evgrid .ctl { grid-template-columns: 1fr auto; }
+  .evgrid .ctl input[type=range] { grid-column: 1 / 3; width: 100%; }
+  .evgrid { display: grid; grid-template-columns: minmax(220px, 320px) 1fr; gap: 12px; align-items: start; }
+  @media (max-width: 760px) { .evgrid { grid-template-columns: 1fr; } }
+  .evcard { border: 1px solid var(--bd); border-radius: var(--rad); padding: 6px 10px; margin: 6px 0; }
+  .evcard .hd { display: flex; justify-content: space-between; gap: 8px; font-size: .9rem; }
+  .bar { height: 7px; border-radius: 4px; background: rgba(127,127,127,.2); overflow: hidden; margin-top: 4px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--warn); }
+  .bar.lk i { background: var(--mut); }
+  .evlog { font-family: var(--mono); font-size: .8rem; max-height: 150px; overflow-y: auto; border: 1px solid var(--bd); border-radius: 8px; padding: 6px 8px; margin-top: 6px; }
+  .evlog div.rej { color: var(--mut); }
+  .evlog div.ev { color: var(--hot); }
+  .st { font-family: var(--mono); font-size: .8rem; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--bd); }
+  .st.arming { border-color: var(--warn); color: var(--warn); }
+  .st.active { border-color: var(--hot); color: var(--hot); background: rgba(220,38,38,.12); }
+  .st.lockout { color: var(--mut); }
+  .st.gated { border-color: var(--mut); color: var(--mut); }
+  textarea.nm { width: 100%; font-family: var(--mono); font-size: .86rem; min-height: 64px; }
+  .ok-b { color: var(--ok); font-weight: 700; } .bad-b { color: var(--hot); font-weight: 700; }
+  table.f td:first-child, table.f th:first-child { width: 2.2em; }
+  table.f td.raw { font-family: var(--mono); }
+  svg.sm .box1 { fill: var(--bg); stroke: var(--fg); stroke-width: 1.6; }
+  svg.sm .box1.on { fill: rgba(37,99,235,.2); stroke: var(--pri); stroke-width: 3; }
+  svg.sm .arr { stroke: var(--mut); stroke-width: 1.6; fill: none; }
+  svg.sm text { font-size: 12px; }
+  svg.sm .s { fill: var(--mut); font-size: 11px; }
+  svg.sm marker path { fill: var(--mut); }
+  svg.sm .t { font-weight: 700; font-family: var(--mono); }
+  .nodes { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; margin: 10px 0; }
+  .node { border: 1px solid var(--bd); border-radius: var(--rad); padding: 6px 8px; font-size: .84rem; }
+  .node .n { color: var(--mut); font-size: .74rem; }
+  .node .v { font-family: var(--mono); font-size: 1.05rem; }
+  .node.ok { border-color: var(--ok); } .node.warn { border-color: var(--warn); } .node.bad { border-color: var(--hot); }
+  .node .m { font-size: .76rem; color: var(--mut); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="topnav" aria-label="trip_tracker docs"><a href="index.html">Overview</a><a href="wiring-diagram.html">Wiring diagram</a><a href="circuit-explainer.html" aria-current="page">Circuit explainer</a><a href="build-guide.html">Build guide</a></nav>
+<h1>trip_tracker: how it works</h1>
+<p class="sub">Five small interactive models of the design in <code>../architecture.md</code> and <code>../README.md</code>.
+Thresholds and timings are starting defaults to tune on the road; the sketch owns the final values. Nothing here is verified
+on real hardware.</p>
+<div class="toc">
+  <a href="#a-gy61">1. GY-61 volts to g</a><a href="#b-events">2. Event detector</a><a href="#c-nmea">3. NMEA sentences</a>
+  <a href="#d-states">4. State machines</a><a href="#e-12v">5. 12 V front end</a>
+</div>
+
+<!-- ========== a ========== -->
+<h2 id="a-gy61">1. GY-61: from g to millivolts to an ADC reading</h2>
+<div class="box">
+<p>The ADXL335 on the GY-61 is <b>ratiometric</b>: its output scales with its own supply Vs. Zero g sits at Vs/2.
+Sensitivity is about 100 mV/g per volt of supply: <b>300 mV/g at 3.0 V, 330 mV/g at 3.3 V</b>. So
+<code>mV out = zero + g × sensitivity</code>. The ESP32 reads that with <code>analogReadMilliVolts</code> (12 dB attenuation,
+range about 0-3100 mV).</p>
+<div class="controls" role="group" aria-label="Input mode">
+  <button id="aTilt" aria-pressed="true">Tilt the unit</button>
+  <button id="aDirect" aria-pressed="false">Set g directly</button>
+  <label>Supply Vs <select id="aVs"><option value="3.3">3.3 V (330 mV/g)</option><option value="3.0">3.0 V (300 mV/g)</option></select></label>
+</div>
+<div id="aTiltCtl">
+  <div class="ctl"><label for="aPitch">Pitch (nose up +)</label><input id="aPitch" type="range" min="-90" max="90" step="1" value="0"><output id="aPitchO">0°</output></div>
+  <div class="ctl"><label for="aRoll">Roll (left side up +)</label><input id="aRoll" type="range" min="-90" max="90" step="1" value="0"><output id="aRollO">0°</output></div>
+</div>
+<div id="aDirCtl" class="hidden">
+  <div class="ctl"><label for="aGx">X (forward) g</label><input id="aGx" type="range" min="-3" max="3" step="0.05" value="0"><output id="aGxO">0.00</output></div>
+  <div class="ctl"><label for="aGy">Y (left) g</label><input id="aGy" type="range" min="-3" max="3" step="0.05" value="0"><output id="aGyO">0.00</output></div>
+  <div class="ctl"><label for="aGz">Z (up) g</label><input id="aGz" type="range" min="-3" max="3" step="0.05" value="1"><output id="aGzO">1.00</output></div>
+</div>
+<div class="ctl"><label for="aErr">Zero-g error of this unit</label><input id="aErr" type="range" min="-150" max="150" step="5" value="0"><output id="aErrO">0 mV</output></div>
+<p class="sub">Datasheet spread: X and Y zero within Vs/2 ± 150 mV, Z within ± 300 mV. This is why every unit needs the 6-position tumble.</p>
+<div class="tscroll"><table>
+  <tr><th>Axis</th><th>g</th><th>mV out</th><th>Output on 0 to Vs scale (red = FAULT_RAIL zone)</th><th>ADC reading</th><th>Uncalibrated g</th></tr>
+  <tbody id="aRows"></tbody>
+</table></div>
+<p class="sub" id="aNote"></p>
+<p class="sub"><b>ADC reading</b> shows the calibrated mV the firmware sees, and an approximate raw 12-bit count
+(<code>mV / 3100 × 4095</code>; the real counts are nonlinear near the ends, which is why the code uses mV). <b>Uncalibrated g</b> is what
+the firmware reports before the tumble: <code>(mV − Vs/2) / 330</code>. Wrong zero or wrong sensitivity shows up as error.
+Calibration fixes both: <code>zero = (up + down) / 2</code>, <code>gain = (up − down) / 2</code>.</p>
+</div>
+
+<!-- ========== b ========== -->
+<h2 id="b-events">2. The event detector</h2>
+<div class="box">
+<p>The sketch never thresholds raw ADC samples (tens of mV of noise is about 0.05-0.1 g). It oversamples, converts to g,
+applies the mount correction, then a first-order low-pass (τ about 150 ms). The detector looks at the filtered value.
+Drive the sliders, or press a preset, and watch which events fire.</p>
+<div class="evgrid">
+<div>
+  <div class="ctl"><label for="bAx">Longitudinal g (fwd +)</label><input id="bAx" type="range" min="-1" max="1" step="0.01" value="0"><output id="bAxO">0.00</output></div>
+  <div class="ctl"><label for="bAy">Lateral g (left +)</label><input id="bAy" type="range" min="-1" max="1" step="0.01" value="0"><output id="bAyO">0.00</output></div>
+  <div class="ctl"><label for="bSp">Speed (GPS)</label><input id="bSp" type="range" min="0" max="120" step="1" value="50"><output id="bSpO">50 km/h</output></div>
+  <div class="ctl"><label for="bTau">Low-pass τ</label><input id="bTau" type="range" min="20" max="400" step="10" value="150"><output id="bTauO">150 ms</output></div>
+  <div class="controls">
+    <label>GPS <select id="bGps"><option value="fix">FIX</option><option value="nogps">STALE / NO_FIX</option></select></label>
+    <label>Calibration <select id="bCal"><option value="cal">tumble done</option><option value="uncal">UNCAL</option></select></label>
+    <label><input type="checkbox" id="bNoise"> ADC noise</label>
+  </div>
+  <canvas id="gball" width="300" height="300" style="height:auto;aspect-ratio:1" aria-label="g-ball: filtered acceleration, with thresholds"></canvas>
+  <p class="sub">Up = accelerate, down = brake, left = left turn. Hollow dot = raw input, filled ball = filtered. Lines = thresholds.</p>
+</div>
+<div>
+  <div class="controls" role="group" aria-label="Presets">
+    <button id="pBrake">Harsh brake (-0.55 g, 0.8 s)</button>
+    <button id="pPot">Pothole spike (-1.0 g, 80 ms)</button>
+    <button id="pAccel">Hard launch (+0.45 g, 0.8 s)</button>
+    <button id="pCorner">Hard corner (0.5 g, 1.2 s)</button>
+    <button id="pSoft">Gentle brake (-0.2 g, 3 s)</button>
+  </div>
+  <div id="evCards"></div>
+  <canvas id="strip" width="640" height="150" style="height:150px" aria-label="Strip chart of the filtered signals"></canvas>
+  <p class="sub">Strip chart, last 6 s: filtered longitudinal (blue) and lateral (green), threshold lines dashed.</p>
+  <div class="evlog" id="evLog" aria-live="polite"><div class="rej">Event log (serial format). Press a preset.</div></div>
+</div>
+</div>
+<div class="tscroll"><table>
+  <tr><th>Event</th><th>Signal</th><th>Trigger</th><th>Hold</th><th>Release</th><th>Speed gate</th><th>Lockout</th></tr>
+  <tr><td>Harsh brake</td><td>ax</td><td>≤ −0.35 g</td><td>≥ 300 ms</td><td>ax &gt; −0.25 g</td><td>≥ 15 km/h at the start</td><td>3 s</td></tr>
+  <tr><td>Harsh accel</td><td>ax</td><td>≥ +0.30 g</td><td>≥ 300 ms</td><td>ax &lt; +0.20 g</td><td>≥ 5 km/h or rising</td><td>3 s</td></tr>
+  <tr><td>Hard corner</td><td>|ay|</td><td>≥ 0.40 g</td><td>≥ 500 ms</td><td>|ay| &lt; 0.30 g</td><td>≥ 20 km/h</td><td>3 s</td></tr>
+</table></div>
+<div class="assume"><b>Assumptions made in this model</b> (the architecture leaves them open; the sketch owns the final rule):
+(1) The hold timer needs the filtered value to stay past the <i>trigger</i> level; the release level only ends an active event.
+(2) The 3 s lockout starts when the event ends, not when it triggers.
+(3) The accel gate's "or rising" part is not modelled: speed must be 5 km/h or more.
+(4) With GPS STALE or NO_FIX every speed-gated event falls back to accel-only and gets the flag <code>nogps</code>
+(the architecture says this in the GPS state table for all speed-gated events, and in the event table only for brake).
+Also: the model uses the filtered signal only; the GPS cross-check (flag <code>unconfirmed</code>) and road grade are not modelled.</div>
+</div>
+
+<!-- ========== c ========== -->
+<h2 id="c-nmea">3. NMEA sentences and the checksum</h2>
+<div class="box">
+<p>The GPS sends text lines at 9600 baud. The sketch's own parser (<a href="../../../../docs/adr/0014-trip-tracker-own-nmea-parser.md">ADR 0014</a>)
+reads only <code>RMC</code> (time, status, position, speed, course) and <code>GGA</code> (fix quality, satellites, HDOP, altitude).
+The checksum is the XOR of every character between <code>$</code> and <code>*</code>, written as two hex digits. A bad checksum
+means the line is dropped.</p>
+<div class="controls">
+  <label>Sample <select id="cSel">
+    <option value="0">RMC with fix</option><option value="1">GGA with fix</option><option value="2">RMC, no fix (status V)</option><option value="3">Custom (edit below)</option></select></label>
+  <button id="cCorrupt">Corrupt one character</button><button id="cFix">Fix the checksum</button>
+</div>
+<textarea id="cIn" class="nm" spellcheck="false" aria-label="NMEA sentence"></textarea>
+<p id="cSum"></p>
+<div class="tscroll"><table class="f"><tr><th>#</th><th>Field</th><th>Raw</th><th>Meaning</th></tr><tbody id="cRows"></tbody></table></div>
+<p id="cVerdict" class="sub"></p>
+</div>
+
+<!-- ========== d ========== -->
+<h2 id="d-states">4. State machines: GPS and accelerometer</h2>
+<div class="grid2">
+<div class="box">
+  <h3>GPS</h3>
+  <svg class="sm" id="gpsSvg" viewBox="0 0 420 300" role="img" aria-label="GPS state machine: NO_DATA, NO_FIX, FIX, STALE"></svg>
+  <div class="controls" id="gpsBtns"></div>
+  <p id="gpsOut" class="sub"></p>
+  <div class="evlog" id="gpsLog" style="max-height:90px"></div>
+</div>
+<div class="box">
+  <h3>Accelerometer</h3>
+  <svg class="sm" id="accSvg" viewBox="0 0 420 250" role="img" aria-label="Accelerometer state machine: UNCAL, OK, FAULT_RAIL, FAULT_RANGE"></svg>
+  <div class="controls" id="accBtns"></div>
+  <p id="accOut" class="sub"></p>
+  <div class="evlog" id="accLog" style="max-height:90px"></div>
+</div>
+</div>
+<p class="sub">Transitions are logged once each, e.g. <code>gps NO_FIX -&gt; FIX sats=7 hdop=1.2</code>. Recovery from an accel fault needs 2 s of good readings.
+Event detection is off in both fault states. Fail-safe table: <a href="../architecture.md#fail-safe-behaviour">architecture.md</a>.</p>
+
+<!-- ========== e ========== -->
+<h2 id="e-12v">5. The 12 V front end: what each part is for</h2>
+<div class="box">
+<p>Stage 2 only. A car supply is not 12 V: it swings from about 6 V (crank dip) to 14.4 V (charging), with spikes and, if
+you are unlucky, a load dump. Pick a scenario or drag the slider. The circuit is on the
+<a href="wiring-diagram.html#car">wiring page</a>. Figures are from <code>../README.md</code>
+(D1 drop 0.4-0.6 V, SMBJ28A V_BR 31.1 V min and V_C 45.4 V, buck 5.3-50 V in).</p>
+<div class="controls" id="eScen" role="group" aria-label="Scenarios"></div>
+<div class="ctl"><label for="eV">Voltage at the fuse tap</label><input id="eV" type="range" min="-110" max="100" step="0.5" value="13.8"><output id="eVO">13.8 V</output></div>
+<div class="nodes" id="eNodes"></div>
+<p id="eMsg"></p>
+<div class="tscroll"><table>
+  <tr><th>Threat</th><th>What happens in a car</th><th>Part</th><th>What it does</th></tr>
+  <tr><td>Wrong fuse (constant feed)</td><td>Unit stays on with the key out: the buck draws up to 3 mA, the ESP32 far more</td><td>Ignition/ACC fuse tap, F1 1 A</td><td>Parked draw is 0 mA. F1 protects the wire. Check 0 V with the key out (C1).</td></tr>
+  <tr><td>Reverse battery (-14 V), negative pulses</td><td>Jump leads on the wrong way. ISO 7637 pulse 1 is -75 to -100 V.</td><td>D1 STPS2H100A (series Schottky, 100 V)</td><td>Blocks: nothing conducts and the fuse does not blow. Costs 0.4-0.6 V.</td></tr>
+  <tr><td>Load dump (alternator loses the battery)</td><td>35 V clamped (Test B) up to 79-101 V unclamped (Test A)</td><td>D2 SMBJ28A TVS to GND</td><td>Clamps to about 45 V (V_C at Ipp), under the buck's 50 V max. A car without central clamping needs SM8S28A.</td></tr>
+  <tr><td>Jump start (24-26 V)</td><td>Two batteries in series for a moment</td><td>D2 standoff 28 V</td><td>Does not conduct at 26 V (test F3: D2 stays cold).</td></tr>
+  <tr><td>Crank dip (about 6 V)</td><td>Starter pulls the battery down</td><td>U1 + DevKit LDO</td><td>6 V − 0.5 V (D1) is about 5.5 V. The buck drops out to about 4.5-5 V; the DevKit LDO holds 3.3 V down to about 3.7 V on 5V. A deep crank can still reset the ESP32. It boots in about 1 s and the GPS backup cell gives a hot start.</td></tr>
+  <tr><td>Switching ripple, fast edges</td><td>Buck input current pulses; alternator whine</td><td>C1 47-100 µF bulk, C2 1 µF at the buck pins</td><td>Local energy store and high-frequency decoupling.</td></tr>
+  <tr><td>Ignition off</td><td>Power vanishes instantly</td><td>Firmware checkpoint</td><td>Trip saved to flash every 60 s and on stop. Optional supply sense: V_PROT under 9 V for 50 ms after being over 11 V writes it now.</td></tr>
+</table></div>
+</div>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  function cv(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888'; }
+  function fmt(x, d) { return (x < 0 ? '−' : '') + Math.abs(x).toFixed(d); }
+  function pm(x, d) { return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(d); }
+  function setPressed(a, b, firstOn) { a.setAttribute('aria-pressed', firstOn ? 'true' : 'false'); b.setAttribute('aria-pressed', firstOn ? 'false' : 'true'); }
+
+  /* ================= (a) GY-61 ================= */
+  (function () {
+    var mode = 'tilt';
+    var axes = ['X', 'Y', 'Z'], rows = $('aRows'), cells = {};
+    axes.forEach(function (a) {
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td><b>' + a + '</b></td><td class="g"></td><td class="mv"></td><td><div class="meter"><i></i><b></b><u></u></div></td><td class="adc"></td><td class="ug"></td>';
+      rows.appendChild(tr);
+      cells[a] = { g: tr.querySelector('.g'), mv: tr.querySelector('.mv'), i: tr.querySelector('i'), b: tr.querySelector('b'), u: tr.querySelector('u'), adc: tr.querySelector('.adc'), ug: tr.querySelector('.ug') };
+    });
+    function update() {
+      var vs = parseFloat($('aVs').value), sens = vs * 100, zero = vs * 500, err = parseFloat($('aErr').value);
+      var g;
+      if (mode === 'tilt') {
+        var p = parseFloat($('aPitch').value) * Math.PI / 180, r = parseFloat($('aRoll').value) * Math.PI / 180;
+        g = [Math.sin(p), Math.cos(p) * Math.sin(r), Math.cos(p) * Math.cos(r)];
+        $('aPitchO').textContent = $('aPitch').value + '°'; $('aRollO').textContent = $('aRoll').value + '°';
+      } else {
+        g = [parseFloat($('aGx').value), parseFloat($('aGy').value), parseFloat($('aGz').value)];
+        $('aGxO').textContent = g[0].toFixed(2); $('aGyO').textContent = g[1].toFixed(2); $('aGzO').textContent = g[2].toFixed(2);
+      }
+      $('aErrO').textContent = err + ' mV';
+      var rail = [], sat = false;
+      axes.forEach(function (a, i) {
+        var c = cells[a], mvRaw = zero + err + g[i] * sens, mv = Math.max(0, Math.min(vs * 1000, mvRaw));
+        var adcmv = Math.min(mv, 3100), raw = Math.round(adcmv / 3100 * 4095), ug = (adcmv - vs * 500) / 330;
+        c.g.textContent = pm(g[i], 2) + ' g';
+        c.mv.textContent = mv.toFixed(0) + ' mV' + (mvRaw !== mv ? ' (clipped)' : '');
+        c.i.style.left = 'calc(' + (mv / (vs * 1000) * 100) + '% - 1px)';
+        c.b.style.left = (zero / (vs * 1000) * 100) + '%';
+        c.u.style.left = (3100 / (vs * 1000) * 100) + '%'; c.u.style.display = vs * 1000 > 3100 ? '' : 'none';
+        c.adc.textContent = adcmv.toFixed(0) + ' mV (raw about ' + raw + ')';
+        c.ug.textContent = pm(ug, 2) + ' g (error ' + pm(ug - g[i], 2) + ')';
+        if (mv < 150 || mv > vs * 1000 - 150) rail.push(a);
+        if (adcmv < mv - 0.5) sat = true;
+      });
+      var note = 'Sensitivity ' + sens.toFixed(0) + ' mV/g, zero ' + zero.toFixed(0) + ' mV' + (err ? ' + ' + err + ' mV error' : '') + '. Grey tick = zero-g, orange tick = ADC limit 3100 mV.';
+      if (rail.length) note += ' Axis ' + rail.join(', ') + ' is inside 150 mV of a rail: the firmware would flag FAULT_RAIL (broken wire or short) if this lasts 200 ms.';
+      if (sat) note += ' Above 3100 mV the ADC saturates.';
+      $('aNote').textContent = note;
+    }
+    $('aTilt').addEventListener('click', function () { mode = 'tilt'; setPressed($('aTilt'), $('aDirect'), true); $('aTiltCtl').classList.remove('hidden'); $('aDirCtl').classList.add('hidden'); update(); });
+    $('aDirect').addEventListener('click', function () { mode = 'direct'; setPressed($('aTilt'), $('aDirect'), false); $('aTiltCtl').classList.add('hidden'); $('aDirCtl').classList.remove('hidden'); update(); });
+    ['aVs', 'aPitch', 'aRoll', 'aGx', 'aGy', 'aGz', 'aErr'].forEach(function (id) { $(id).addEventListener('input', update); });
+    update();
+  })();
+
+  /* ================= (b) event detector ================= */
+  (function () {
+    var TAU = 150, DT = 10;
+    var raw = { ax: 0, ay: 0 }, fil = { ax: 0, ay: 0 }, speed = 50;
+    var trail = [], hist = [];
+    var DET = [
+      { id: 'BRAKE', name: 'Harsh brake', sig: function () { return -fil.ax; }, trig: 0.35, rel: 0.25, hold: 300, gate: 15, st: 'idle', t: 0, lk: 0, peak: 0, kmh: 0, flags: '' },
+      { id: 'ACCEL', name: 'Harsh accel', sig: function () { return fil.ax; }, trig: 0.30, rel: 0.20, hold: 300, gate: 5, st: 'idle', t: 0, lk: 0, peak: 0, kmh: 0, flags: '' },
+      { id: 'CORNER', name: 'Hard corner', sig: function () { return Math.abs(fil.ay); }, trig: 0.40, rel: 0.30, hold: 500, gate: 20, st: 'idle', t: 0, lk: 0, peak: 0, kmh: 0, flags: '', signed: true }
+    ];
+    var cards = $('evCards');
+    DET.forEach(function (d) {
+      var c = document.createElement('div'); c.className = 'evcard';
+      c.innerHTML = '<div class="hd"><b>' + d.name + '</b><span class="st">idle</span></div><div class="sub dsc"></div><div class="bar"><i></i></div><div class="bar lk"><i></i></div>';
+      cards.appendChild(c);
+      d.el = c; d.stEl = c.querySelector('.st'); d.dsc = c.querySelector('.dsc'); d.b1 = c.querySelector('.bar i'); d.b2 = c.querySelector('.bar.lk i');
+    });
+    var log = $('evLog'), logStarted = false;
+    var simT = 0;
+    function addLog(txt, cls) {
+      if (!logStarted) { log.innerHTML = ''; logStarted = true; }
+      var d = document.createElement('div'); d.className = cls || ''; d.textContent = (simT / 1000).toFixed(2) + ' s  ' + txt;
+      log.insertBefore(d, log.firstChild);
+      while (log.childNodes.length > 40) log.removeChild(log.lastChild);
+    }
+    function flagsNow() {
+      var f = [];
+      if ($('bCal').value === 'uncal') f.push('uncal');
+      if ($('bGps').value === 'nogps') f.push('nogps');
+      return f.join(',');
+    }
+    function gateOk(d) { return $('bGps').value === 'nogps' || speed >= d.gate; }
+    function stepDet(d) {
+      var v = d.sig();
+      if (d.st === 'idle') {
+        d.gated = false;
+        if (v >= d.trig) {
+          if (gateOk(d)) { d.st = 'arming'; d.t = 0; d.peak = v; d.kmh = speed; d.flags = flagsNow(); }
+          else d.gated = true;
+        }
+      } else if (d.st === 'arming') {
+        if (v < d.trig) { addLog('reject ' + d.id + ': held ' + d.t + ' ms, needs ' + d.hold + ' ms', 'rej'); d.st = 'idle'; }
+        else { d.t += DT; if (v > d.peak) d.peak = v; if (d.t >= d.hold) d.st = 'active'; }
+      } else if (d.st === 'active') {
+        d.t += DT; if (v > d.peak) d.peak = v;
+        if (v < d.rel) {
+          var s = d.id === 'BRAKE' ? -d.peak : (d.id === 'CORNER' ? (fil.ay >= 0 ? d.peak : -d.peak) : d.peak);
+          addLog('event ' + d.id + ' peak=' + pm(s, 2) + ' ms=' + d.t + ' kmh=' + Math.round(d.kmh) + ' flags=' + (d.flags || '-'), 'ev');
+          d.st = 'lockout'; d.lk = 3000;
+        }
+      } else if (d.st === 'lockout') {
+        d.lk -= DT; if (d.lk <= 0) { d.st = 'idle'; d.lk = 0; }
+      }
+    }
+    function physStep() {
+      var n = $('bNoise').checked ? 0.08 : 0;
+      var rx = raw.ax + (Math.random() - 0.5) * n, ry = raw.ay + (Math.random() - 0.5) * n;
+      var k = 1 - Math.exp(-DT / TAU);
+      fil.ax += (rx - fil.ax) * k; fil.ay += (ry - fil.ay) * k;
+      simT += DT;
+      DET.forEach(stepDet);
+      hist.push([fil.ax, fil.ay]); if (hist.length > 600) hist.shift();
+      trail.push([fil.ax, fil.ay]); if (trail.length > 50) trail.shift();
+    }
+    function ui() {
+      DET.forEach(function (d) {
+        var label = d.st;
+        if (d.st === 'idle' && d.gated) label = 'gated';
+        d.stEl.className = 'st ' + (label === 'idle' ? '' : label);
+        d.stEl.textContent = label === 'active' ? 'TRIGGERED' : label;
+        var msg = '';
+        if (d.st === 'idle') msg = d.gated ? 'Over the threshold, but speed ' + Math.round(speed) + ' km/h is under the gate of ' + d.gate + ' km/h.' : 'Waiting. Trigger ' + d.trig.toFixed(2) + ' g, hold ' + d.hold + ' ms.';
+        if (d.st === 'arming') msg = 'Over the threshold for ' + d.t + ' of ' + d.hold + ' ms.';
+        if (d.st === 'active') msg = 'Event running, peak ' + d.peak.toFixed(2) + ' g. Ends when the signal falls under ' + d.rel.toFixed(2) + ' g.';
+        if (d.st === 'lockout') msg = 'Lockout: ' + (d.lk / 1000).toFixed(1) + ' s left.';
+        d.dsc.textContent = msg;
+        d.b1.style.width = (d.st === 'arming' ? d.t / d.hold * 100 : (d.st === 'active' ? 100 : 0)) + '%';
+        d.b2.style.width = (d.st === 'lockout' ? d.lk / 3000 * 100 : 0) + '%';
+      });
+      drawBall(); drawStrip();
+    }
+    var ball = $('gball'), bctx = ball.getContext('2d');
+    function drawBall() {
+      var W = ball.width, H = ball.height, cx = W / 2, cy = H / 2, S = (W / 2 - 22) / 1.0;
+      var fg = cv('--fg'), mut = cv('--mut'), bd = cv('--bd'), hot = cv('--hot'), pri = cv('--pri');
+      bctx.clearRect(0, 0, W, H);
+      bctx.lineWidth = 1; bctx.strokeStyle = bd; bctx.fillStyle = mut; bctx.font = '11px sans-serif'; bctx.textAlign = 'center';
+      [0.25, 0.5, 0.75].forEach(function (g) { bctx.beginPath(); bctx.arc(cx, cy, g * S, 0, 7); bctx.stroke(); bctx.fillText(g.toFixed(2), cx + g * S * 0.71 + 8, cy - g * S * 0.71); });
+      bctx.beginPath(); bctx.moveTo(cx, 8); bctx.lineTo(cx, H - 8); bctx.moveTo(8, cy); bctx.lineTo(W - 8, cy); bctx.stroke();
+      bctx.fillText('accelerate', cx, 14); bctx.fillText('brake', cx, H - 4);
+      bctx.textAlign = 'left'; bctx.fillText('left', 6, cy - 5); bctx.textAlign = 'right'; bctx.fillText('right', W - 6, cy - 5);
+      // thresholds
+      bctx.setLineDash([5, 4]); bctx.strokeStyle = hot; bctx.lineWidth = 1.5;
+      bctx.beginPath(); bctx.moveTo(8, cy + 0.35 * S); bctx.lineTo(W - 8, cy + 0.35 * S); bctx.stroke();   // brake
+      bctx.strokeStyle = pri;
+      bctx.beginPath(); bctx.moveTo(8, cy - 0.30 * S); bctx.lineTo(W - 8, cy - 0.30 * S); bctx.stroke();   // accel
+      bctx.strokeStyle = cv('--ok');
+      bctx.beginPath(); bctx.moveTo(cx - 0.40 * S, 8); bctx.lineTo(cx - 0.40 * S, H - 8); bctx.moveTo(cx + 0.40 * S, 8); bctx.lineTo(cx + 0.40 * S, H - 8); bctx.stroke(); // corner
+      bctx.setLineDash([]);
+      // trail
+      bctx.fillStyle = fg;
+      trail.forEach(function (p, i) { bctx.globalAlpha = 0.04 + 0.2 * i / trail.length; bctx.beginPath(); bctx.arc(cx - p[1] * S, cy - p[0] * S, 5, 0, 7); bctx.fill(); });
+      bctx.globalAlpha = 1;
+      var active = DET.some(function (d) { return d.st === 'active'; });
+      bctx.beginPath(); bctx.arc(cx - fil.ay * S, cy - fil.ax * S, 9, 0, 7); bctx.fillStyle = active ? hot : pri; bctx.fill();
+      bctx.beginPath(); bctx.arc(cx - raw.ay * S, cy - raw.ax * S, 5, 0, 7); bctx.strokeStyle = fg; bctx.lineWidth = 1.5; bctx.stroke();
+    }
+    var strip = $('strip'), sctx = strip.getContext('2d');
+    function drawStrip() {
+      var W = strip.width, H = strip.height, mid = H / 2, S = (H / 2 - 8) / 1.0;
+      var bd = cv('--bd'), mut = cv('--mut');
+      sctx.clearRect(0, 0, W, H);
+      sctx.lineWidth = 1; sctx.strokeStyle = bd;
+      sctx.beginPath(); sctx.moveTo(0, mid); sctx.lineTo(W, mid); sctx.stroke();
+      sctx.setLineDash([4, 4]); sctx.strokeStyle = mut;
+      [0.35, -0.30].forEach(function (g) { var y = mid + g * S; sctx.beginPath(); sctx.moveTo(0, y); sctx.lineTo(W, y); sctx.stroke(); });
+      [0.40, -0.40].forEach(function (g) { var y = mid - g * S; sctx.beginPath(); sctx.moveTo(0, y); sctx.lineTo(W, y); sctx.stroke(); });
+      sctx.setLineDash([]);
+      sctx.fillStyle = mut; sctx.font = '10px sans-serif';
+      sctx.fillText('brake -0.35', 4, mid + 0.35 * S - 3); sctx.fillText('accel +0.30', 4, mid - 0.30 * S - 3); sctx.fillText('|corner| 0.40', W - 70, mid - 0.40 * S - 3);
+      [[0, cv('--pri')], [1, cv('--ok')]].forEach(function (s) {
+        sctx.strokeStyle = s[1]; sctx.lineWidth = 2; sctx.beginPath();
+        hist.forEach(function (p, i) { var x = i / 600 * W, y = mid - p[s[0]] * S; if (i === 0) sctx.moveTo(x, y); else sctx.lineTo(x, y); });
+        sctx.stroke();
+      });
+    }
+    // controls
+    function readCtl() {
+      raw.ax = parseFloat($('bAx').value); raw.ay = parseFloat($('bAy').value); speed = parseFloat($('bSp').value); TAU = parseFloat($('bTau').value);
+      $('bAxO').textContent = pm(raw.ax, 2); $('bAyO').textContent = pm(raw.ay, 2); $('bSpO').textContent = speed + ' km/h'; $('bTauO').textContent = TAU + ' ms';
+    }
+    ['bAx', 'bAy', 'bSp', 'bTau'].forEach(function (id) { $(id).addEventListener('input', readCtl); });
+    var pulseTimer = null;
+    function pulse(ax, ay, ms, minSpeed) {
+      if (pulseTimer) clearTimeout(pulseTimer);
+      if (speed < minSpeed) $('bSp').value = Math.max(minSpeed + 20, 50);
+      $('bAx').value = ax; $('bAy').value = ay; readCtl();
+      if (ms > 0) pulseTimer = setTimeout(function () { $('bAx').value = 0; $('bAy').value = 0; readCtl(); pulseTimer = null; }, ms);
+    }
+    $('pBrake').addEventListener('click', function () { pulse(-0.55, 0, 800, 15); });
+    $('pPot').addEventListener('click', function () { pulse(-1.0, 0, 80, 15); });
+    $('pAccel').addEventListener('click', function () { pulse(0.45, 0, 800, 5); });
+    $('pCorner').addEventListener('click', function () { pulse(0, 0.5, 1200, 20); });
+    $('pSoft').addEventListener('click', function () { pulse(-0.2, 0, 3000, 15); });
+    readCtl();
+    var last = null, acc = 0;
+    function frame(t) {
+      if (last === null) last = t;
+      var el = Math.min(100, t - last); last = t; acc += el;
+      while (acc >= DT) { physStep(); acc -= DT; }
+      ui();
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  })();
+
+  /* ================= (c) NMEA ================= */
+  (function () {
+    var SAMPLES = [
+      '$GPRMC,060000.00,A,2743.03200,N,08519.44000,E,0.0,0.0,161126,,,A*5D',
+      '$GPGGA,060000.00,2743.03200,N,08519.44000,E,1,08,0.90,1400.0,M,-41.0,M,,*40',
+      '$GPRMC,060003.00,V,,,,,,,161126,,,N*7B'
+    ];
+    var RMC = ['Sentence', 'UTC time', 'Status', 'Latitude', 'N/S', 'Longitude', 'E/W', 'Speed (knots)', 'Course (deg)', 'Date', 'Mag. variation', 'Var. E/W', 'Mode'];
+    var GGA = ['Sentence', 'UTC time', 'Latitude', 'N/S', 'Longitude', 'E/W', 'Fix quality', 'Satellites', 'HDOP', 'Altitude', 'Alt. unit', 'Geoid separation', 'Geoid unit', 'DGPS age', 'DGPS station'];
+    var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    function cks(body) { var x = 0, i; for (i = 0; i < body.length; i++) x ^= body.charCodeAt(i); return ('0' + x.toString(16).toUpperCase()).slice(-2); }
+    function coord(v, hemi, degW) {
+      if (!v) return '(empty)';
+      var n = parseFloat(v); if (isNaN(n)) return '?';
+      var deg = Math.floor(n / 100), min = n - deg * 100, dec = deg + min / 60;
+      if (hemi === 'S' || hemi === 'W') dec = -dec;
+      return deg + '° ' + min.toFixed(4) + "' = " + dec.toFixed(5) + '°';
+    }
+    function meaning(type, i, v, f) {
+      if (v === '' && i > 0) return '(empty)';
+      if (i === 0) return type === 'RMC' ? 'Recommended minimum: time, status, position, speed, course' : (type === 'GGA' ? 'Fix data: quality, satellites, HDOP, altitude' : 'Not parsed by the firmware');
+      if (type === 'RMC') {
+        if (i === 1) return v.length >= 6 ? v.slice(0, 2) + ':' + v.slice(2, 4) + ':' + v.slice(4) + ' UTC' : '?';
+        if (i === 2) return v === 'A' ? 'A = valid fix' : (v === 'V' ? 'V = void: no fix' : '?');
+        if (i === 3) return coord(v, f[4]);
+        if (i === 5) return coord(v, f[6]);
+        if (i === 7) return (parseFloat(v) * 1.852).toFixed(1) + ' km/h';
+        if (i === 8) return v + '° true';
+        if (i === 9) return v.length === 6 ? parseInt(v.slice(0, 2), 10) + ' ' + MON[parseInt(v.slice(2, 4), 10) - 1] + ' 20' + v.slice(4) : '?';
+        if (i === 12) return v === 'A' ? 'A = autonomous' : (v === 'N' ? 'N = not valid' : v);
+      }
+      if (type === 'GGA') {
+        if (i === 1) return v.length >= 6 ? v.slice(0, 2) + ':' + v.slice(2, 4) + ':' + v.slice(4) + ' UTC' : '?';
+        if (i === 2) return coord(v, f[3]);
+        if (i === 4) return coord(v, f[5]);
+        if (i === 6) return v === '0' ? '0 = no fix' : (v === '1' ? '1 = GPS fix' : (v === '2' ? '2 = DGPS fix' : v));
+        if (i === 7) return parseInt(v, 10) + ' satellites' + (parseInt(v, 10) >= 4 ? ' (4 or more: ok)' : ' (under 4)');
+        if (i === 8) return 'HDOP ' + v + (parseFloat(v) <= 5 ? ' (5.0 or less: ok)' : ' (over 5.0)');
+        if (i === 9) return v + ' m above sea level';
+      }
+      return '';
+    }
+    var ta = $('cIn'), sel = $('cSel');
+    function parse() {
+      var s = ta.value.replace(/[\r\n]+/g, '').trim(), rows = $('cRows'), sum = $('cSum'), ver = $('cVerdict');
+      rows.innerHTML = '';
+      if (s.charAt(0) !== '$') { sum.innerHTML = '<span class="bad-b">Not a sentence.</span> It must start with <code>$</code>.'; ver.textContent = ''; return; }
+      var star = s.indexOf('*'), body = star < 0 ? s.slice(1) : s.slice(1, star), given = star < 0 ? null : s.slice(star + 1, star + 3).toUpperCase();
+      var calc = cks(body), good = given !== null && given === calc;
+      var givenEsc = given === null ? '' : given.replace(/[^0-9A-Za-z]/g, '?');
+      if (given === null) sum.innerHTML = '<span class="bad-b">No checksum (no <code>*</code>).</span> Computed: <code>' + calc + '</code>. The parser verifies it, so this line would be dropped.';
+      else sum.innerHTML = (good ? '<span class="ok-b">Checksum OK.</span>' : '<span class="bad-b">Checksum BAD: line dropped.</span>') + ' XOR of <code>' + body.length + '</code> characters = <code>' + calc + '</code>, sentence says <code>' + givenEsc + '</code>.';
+      var f = body.split(','), name = f[0], type = name.slice(-3);
+      var names = type === 'RMC' ? RMC : (type === 'GGA' ? GGA : []);
+      f.forEach(function (v, i) {
+        var tr = document.createElement('tr');
+        [String(i), names[i] || '(field ' + i + ')', v === '' ? '' : v, meaning(type, i, v, f)].forEach(function (t, k) {
+          var td = document.createElement('td'); if (k === 2) td.className = 'raw'; td.textContent = t; tr.appendChild(td);
+        });
+        rows.appendChild(tr);
+      });
+      var msg = '';
+      if (!good) msg = 'Firmware view: bad or missing checksum. Ignored, and it does not reset the 3 s NO_DATA timer.';
+      else if (type === 'RMC') msg = f[2] === 'A' ? 'Firmware view: valid sentence, RMC status A. Position, speed and course are used. FIX also needs 4 or more satellites and HDOP 5.0 or less, which come from GGA.' : 'Firmware view: valid sentence, but status V. The module is talking and has no fix: state NO_FIX ("GPS: searching n sats"), not NO_DATA.';
+      else if (type === 'GGA') msg = f[6] === '0' ? 'Firmware view: valid sentence, fix quality 0 = no fix (NO_FIX).' : 'Firmware view: fix quality ' + f[6] + ', ' + parseInt(f[7], 10) + ' satellites, HDOP ' + f[8] + '. Counts towards FIX when RMC is also A.';
+      else msg = 'Firmware view: valid checksum, but only RMC and GGA are parsed.';
+      ver.textContent = msg;
+    }
+    sel.addEventListener('change', function () { var i = parseInt(sel.value, 10); if (i < 3) ta.value = SAMPLES[i]; parse(); });
+    ta.addEventListener('input', function () { sel.value = '3'; parse(); });
+    $('cCorrupt').addEventListener('click', function () {
+      var s = ta.value, i = s.indexOf(',') + 3;
+      if (i >= s.indexOf('*') || i < 3) i = 3;
+      var c = s.charAt(i), r = c === '1' ? '7' : '1';
+      ta.value = s.slice(0, i) + r + s.slice(i + 1); sel.value = '3'; parse();
+    });
+    $('cFix').addEventListener('click', function () {
+      var s = ta.value.replace(/[\r\n]+/g, '').trim(); if (s.charAt(0) !== '$') return;
+      var star = s.indexOf('*'), body = star < 0 ? s.slice(1) : s.slice(1, star);
+      ta.value = '$' + body + '*' + cks(body); sel.value = '3'; parse();
+    });
+    ta.value = SAMPLES[0]; parse();
+  })();
+
+  /* ================= (d) state machines ================= */
+  function Machine(cfg) {
+    var NS = 'http://www.w3.org/2000/svg', svg = $(cfg.svg), cur = cfg.start, boxes = {}, state = cfg.init ? cfg.init() : {};
+    function mk(tag, a, t) { var e = document.createElementNS(NS, tag); for (var k in a) e.setAttribute(k, a[k]); if (t !== undefined) e.textContent = t; svg.appendChild(e); return e; }
+    var defs = mk('defs', {}); defs.innerHTML = '<marker id="ar-' + cfg.svg + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>';
+    cfg.arrows.forEach(function (a) { mk('path', { d: a.d, 'class': 'arr', 'marker-end': 'url(#ar-' + cfg.svg + ')' }); if (a.label) mk('text', { x: a.x, y: a.y, 'class': 's', 'text-anchor': a.anchor || 'middle' }, a.label); });
+    Object.keys(cfg.boxes).forEach(function (k) {
+      var b = cfg.boxes[k];
+      boxes[k] = mk('rect', { x: b[0], y: b[1], width: b[2], height: b[3], rx: 8, 'class': 'box1' });
+      mk('text', { x: b[0] + b[2] / 2, y: b[1] + b[3] / 2 + 4, 'text-anchor': 'middle', 'class': 't' }, k);
+    });
+    (cfg.notes || []).forEach(function (n) { mk('text', { x: n[0], y: n[1], 'class': 's', 'text-anchor': n[3] || 'start' }, n[2]); });
+    var out = $(cfg.out), logEl = $(cfg.log), btns = $(cfg.btns);
+    function show() {
+      Object.keys(boxes).forEach(function (k) { boxes[k].setAttribute('class', 'box1' + (k === cur ? ' on' : '')); });
+      out.textContent = 'State ' + cur + '. ' + cfg.info[cur];
+    }
+    function log(t) { var d = document.createElement('div'); d.textContent = t; logEl.insertBefore(d, logEl.firstChild); while (logEl.childNodes.length > 20) logEl.removeChild(logEl.lastChild); }
+    cfg.events.forEach(function (ev) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = ev.label; b.title = ev.title || '';
+      b.addEventListener('click', function () {
+        var r = ev.apply(cur, state);
+        if (r && r.to && r.to !== cur) { log(cfg.logFmt(cur, r.to, state)); cur = r.to; }
+        else log('(no change) ' + (r && r.why ? r.why : ''));
+        show();
+      });
+      btns.appendChild(b);
+    });
+    show();
+  }
+  Machine({
+    svg: 'gpsSvg', out: 'gpsOut', log: 'gpsLog', btns: 'gpsBtns', start: 'NO_DATA',
+    boxes: { NO_DATA: [10, 20, 110, 44], NO_FIX: [155, 20, 110, 44], FIX: [300, 20, 110, 44], STALE: [300, 150, 110, 44] },
+    arrows: [
+      { d: 'M120,34 L155,34', x: 138, y: 14, label: 'V' },
+      { d: 'M265,34 L300,34', x: 283, y: 14, label: 'A' },
+      { d: 'M355,64 L355,150', x: 361, y: 110, label: 'no fix 5 s', anchor: 'start' },
+      { d: 'M335,150 L335,64', x: 329, y: 130, label: 'fix', anchor: 'end' },
+      { d: 'M300,194 C200,235 80,235 65,64', x: 150, y: 232, label: 'no sentence for 3 s (any state)' }
+    ],
+    notes: [[10, 258, 'V = sentence with RMC status V or GGA quality 0'], [10, 274, 'A = RMC A, 4+ sats, HDOP 5.0 or less'], [10, 290, 'STALE: distance paused, events accel-only (nogps)']],
+    info: {
+      NO_DATA: 'No valid NMEA (good checksum) for 3 s. TFT "GPS: no data", LED fast blink. Wiring or power fault.',
+      NO_FIX: 'Sentences arrive but there is no fix. TFT "GPS: searching n sats".',
+      FIX: 'RMC A, 4 or more satellites, HDOP 5.0 or less. Speed, distance and heading shown. Distance counts only above about 3 km/h.',
+      STALE: 'Had a fix, last valid fix is older than 5 s (tunnel, car park). Last values dimmed. Distance paused. Speed-gated events fall back to accel-only, flag nogps.'
+    },
+    events: [
+      { label: 'Sentences stop for 3 s', apply: function (c) { return { to: 'NO_DATA' }; } },
+      { label: 'Sentence arrives, status V', apply: function (c) { return c === 'NO_DATA' ? { to: 'NO_FIX' } : { why: 'already talking; a V sentence changes nothing until 5 s have passed' }; } },
+      { label: 'Valid fix (A, 7 sats, HDOP 1.2)', apply: function (c) { return { to: 'FIX' }; } },
+      { label: 'No valid fix for 5 s', apply: function (c) { return c === 'FIX' ? { to: 'STALE' } : { why: 'STALE needs a previous FIX' }; } }
+    ],
+    logFmt: function (a, b) { return 'gps ' + a + ' -> ' + b + (b === 'FIX' ? ' sats=7 hdop=1.2' : ''); }
+  });
+  Machine({
+    svg: 'accSvg', out: 'accOut', log: 'accLog', btns: 'accBtns', start: 'UNCAL',
+    init: function () { return { cal: false }; },
+    boxes: { UNCAL: [10, 20, 120, 44], OK: [290, 20, 120, 44], FAULT_RAIL: [10, 170, 130, 44], FAULT_RANGE: [280, 170, 130, 44] },
+    arrows: [
+      { d: 'M130,34 L290,34', x: 210, y: 14, label: 'tumble saved' },
+      { d: 'M330,64 L330,170', x: 336, y: 120, label: '|a| range', anchor: 'start' },
+      { d: 'M290,64 L120,170', x: 205, y: 100, label: 'wire / rail', anchor: 'middle' }
+    ],
+    notes: [[210, 240, 'Back to OK after 2 s of good readings', 'middle']],
+    info: {
+      UNCAL: 'No tumble calibration in NVS. Runs on nominal values (zero = Vs/2, 330 mV/g). Events are flagged uncal.',
+      OK: 'All checks pass. Normal event detection.',
+      FAULT_RAIL: 'An axis was under 150 mV or over Vs - 150 mV for more than 200 ms: disconnected or shorted. Event detection off, TFT "ACC FAULT".',
+      FAULT_RANGE: '|a| outside 0.7-1.3 g for more than 10 s while GPS says stationary, or over 2.5 g for 1 s. Bad calibration, loose mount or failed sensor. Event detection off.'
+    },
+    events: [
+      { label: 'Tumble calibration saved', apply: function (c, s) { s.cal = true; return c === 'UNCAL' ? { to: 'OK' } : { why: 'calibration stored; state unchanged' }; } },
+      { label: 'Axis wire breaks', apply: function (c) { return { to: 'FAULT_RAIL' }; } },
+      { label: '|a| out of range (parked 10 s)', apply: function (c) { return { to: 'FAULT_RANGE' }; } },
+      { label: '2 s of good readings', apply: function (c, s) { if (c === 'FAULT_RAIL' || c === 'FAULT_RANGE') return { to: s.cal ? 'OK' : 'UNCAL' }; return { why: 'nothing to recover from' }; } },
+      { label: 'cal clear', apply: function (c, s) { s.cal = false; return c === 'OK' ? { to: 'UNCAL' } : { why: 'calibration cleared' }; } }
+    ],
+    logFmt: function (a, b) { return 'acc ' + a + ' -> ' + b; }
+  });
+
+  /* ================= (e) 12 V ================= */
+  (function () {
+    var SC = [['Engine off, 12.4 V', 12.4], ['Running, 14.4 V', 14.4], ['Crank dip, 6 V', 6], ['Jump start, 26 V', 26], ['Load dump, clamped (Test B), 35 V', 35],
+              ['Load dump, unclamped (Test A), 90 V', 90], ['Reverse battery, -14 V', -14], ['ISO 7637 pulse 1, -100 V', -100]];
+    var box = $('eScen'), sl = $('eV');
+    SC.forEach(function (s) { var b = document.createElement('button'); b.type = 'button'; b.textContent = s[0]; b.addEventListener('click', function () { sl.value = s[1]; upd(); }); box.appendChild(b); });
+    function node(name, val, cls, note) { return '<div class="node ' + cls + '"><div class="n">' + name + '</div><div class="v">' + val + '</div><div class="m">' + note + '</div></div>'; }
+    function upd() {
+      var v = parseFloat(sl.value); $('eVO').textContent = v.toFixed(1) + ' V';
+      var html = '', msg = '', out;
+      html += node('Fuse tap', v.toFixed(1) + ' V', v < 0 || v > 16 ? 'warn' : 'ok', 'after F1 1 A');
+      if (v < 0) {
+        html += node('V_PROT (after D1)', '0 V', v <= -100 ? 'bad' : 'ok', v <= -100 ? 'at the 100 V rating of D1' : 'D1 blocks');
+        html += node('D2 TVS', 'off', 'ok', 'reverse: no current');
+        html += node('U1 out', '0 V', 'ok', 'unit off');
+        html += node('DevKit', 'off', 'ok', 'nothing conducts');
+        html += node('GPIO7 sense', '0 V', 'ok', 'no current');
+        msg = v <= -100 ? 'Pulse 1 of ISO 7637 is -75 to -100 V. D1 is rated 100 V, so this is at the limit; the short pulse is blocked, it is not a sustained supply.' : 'D1 blocks reverse battery. Nothing conducts, so the fuse does not blow and the unit is simply off.';
+      } else {
+        var vp = Math.max(0, v - 0.5), tv, tcls, tnote, vclamp = vp;
+        if (vp < 28) { tv = 'off'; tcls = 'ok'; tnote = 'under 28 V standoff'; }
+        else if (vp < 31.1) { tv = 'leakage'; tcls = 'warn'; tnote = '28 to 31.1 V: starts to leak'; }
+        else { vclamp = Math.min(vp, 45.4); tv = 'clamping'; tcls = vp > 50 ? 'bad' : 'warn'; tnote = vp > 50 ? '600 W part overloaded, F1 may open' : 'V_C 45.4 V at Ipp'; }
+        html += node('V_PROT (after D1)', vclamp.toFixed(1) + ' V', vp > 45.4 ? 'bad' : (tcls === 'warn' ? 'warn' : 'ok'), 'about 0.5 V less than the tap');
+        html += node('D2 TVS', tv, tcls, tnote);
+        var vout, ocls, onote;
+        if (vclamp < 5.3) { vout = '0-3 V'; ocls = 'bad'; onote = 'under U1 minimum 5.3 V in'; }
+        else if (vclamp < 6.3) { vout = (vclamp - 0.8).toFixed(1) + ' V'; ocls = 'warn'; onote = 'U1 in dropout (about 0.5-1 V)'; }
+        else { vout = '5.0 V'; ocls = 'ok'; onote = 'regulating'; }
+        html += node('U1 out (DevKit 5V)', vout, ocls, onote);
+        var ldo = vclamp >= 6.3 ? 'ok' : (vclamp - 0.8 >= 3.7 && vclamp >= 5.3 ? 'warn' : 'bad');
+        html += node('DevKit 3V3', ldo === 'bad' ? 'brownout' : '3.3 V', ldo, ldo === 'ok' ? 'LDO has headroom' : (ldo === 'warn' ? 'LDO holds above 3.7 V in' : 'ESP32 resets, boots in about 1 s'));
+        var g7 = vclamp * 10 / 110, g7c = Math.min(g7, 3.6);
+        html += node('GPIO7 sense (opt.)', g7c.toFixed(2) + ' V', g7 > 3.6 ? 'warn' : 'ok', g7 > 3.6 ? 'unclamped would be ' + g7.toFixed(1) + ' V; R3 + D3 clamp' : 'V_PROT × 10/110');
+        if (v < 5.3 + 0.5) msg = 'Below the buck minimum. The ESP32 resets; the GPS backup cell gives a hot start afterwards.';
+        else if (v < 6.8) msg = 'Crank dip: about 6 V at the tap, minus 0.5 V in D1, is about 5.5 V. The buck drops out to about 4.5-5 V and the DevKit LDO still holds 3.3 V (it needs about 3.7 V). A deep crank can still reset the ESP32. That is acceptable.';
+        else if (v <= 16) msg = 'Normal running range. D2 and the buck are idle; C1 and C2 smooth the input. D1 costs about 0.5 V.';
+        else if (vp < 28) msg = 'Over-voltage, for example a jump start (24-26 V): D2 standoff is 28 V, so it does not conduct (test F3: D2 stays cold). The buck takes 50 V.';
+        else if (vp <= 50) msg = 'Load dump (Test B, 35 V clamped by the car): D2 conducts and holds the rail between its 31.1 V breakdown and the 45.4 V clamp, under the buck 50 V maximum.';
+        else msg = 'Test A load dump (79-101 V, no central clamp): a 600 W SMBJ28A is not enough. A car like that needs SM8S28A (or SMCJ28A) instead.';
+      }
+      $('eNodes').innerHTML = html; $('eMsg').textContent = msg;
+    }
+    sl.addEventListener('input', upd);
+    upd();
+  })();
+})();
+</script>
+</body>
+</html>

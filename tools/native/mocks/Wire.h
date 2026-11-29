@@ -4,6 +4,7 @@
 class TwoWire {
 public:
   void begin() {}
+  bool begin(int sda, int scl, uint32_t frequency = 0) { (void)sda; (void)scl; (void)frequency; return true; }
   void setClock(uint32_t) {}
   void beginTransmission(uint8_t addr) { txAddr_ = addr; }
   uint8_t endTransmission(bool stop = true);

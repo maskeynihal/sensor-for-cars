@@ -1,6 +1,7 @@
 #include "Arduino.h"
 #include "Wire.h"
 #include "SPI.h"
+#include "WiFi.h"
 
 namespace sim {
 
@@ -13,6 +14,11 @@ std::function<int(uint8_t)> analogMvFn;
 std::vector<PinEvent> pinLog;
 std::string serialOut;
 std::string serialIn;
+std::string gpsIn;
+std::string gpsOut;
+unsigned long gpsBaud = 0;
+int gpsRxPin = -1, gpsTxPin = -1;
+std::string serial2In, serial2Out;
 std::vector<uint8_t> i2cDevices;
 bool displayBeginOk = true;
 std::string frameText;
@@ -22,6 +28,29 @@ float ds18b20C[8];
 int ds18b20Count = 1;
 float dhtTempC = NAN;
 float dhtHumidity = NAN;
+float chipTempC = 40.0f;
+uint64_t efuseMac = 0x5E1F2A3B4C3DULL;
+int resetReason = 1;
+bool loopWdtEnabled = false;
+int tasksCreated = 0;
+int lastTaskCore = -1;
+uint32_t lastTaskStack = 0;
+size_t gpsRxBuf = 0;
+bool wifiApOk = true;
+int wifiApCalls = 0;
+std::string wifiApSsid;
+std::string wifiApPass;
+int wifiMode = 0;
+int wifiClients = 0;
+std::function<HttpResponse(const std::string &)> httpServe;
+std::map<std::string, std::map<std::string, std::string>> prefs;
+
+void prefsClear() { prefs.clear(); }
+
+HttpResponse httpGet(const std::string &pathAndQuery) {
+  if (!httpServe) return HttpResponse();
+  return httpServe(pathAndQuery);
+}
 
 void reset() {
   now = 0;
@@ -30,6 +59,12 @@ void reset() {
   pinLog.clear();
   serialOut.clear();
   serialIn.clear();
+  gpsIn.clear();
+  gpsOut.clear();
+  gpsBaud = 0;
+  gpsRxPin = gpsTxPin = -1;
+  serial2In.clear();
+  serial2Out.clear();
   i2cDevices.clear();
   displayBeginOk = true;
   frameText.clear();
@@ -39,6 +74,22 @@ void reset() {
   ds18b20Count = 1;
   dhtTempC = NAN;
   dhtHumidity = NAN;
+  chipTempC = 40.0f;
+  efuseMac = 0x5E1F2A3B4C3DULL;
+  resetReason = 1;  // ESP_RST_POWERON
+  loopWdtEnabled = false;
+  tasksCreated = 0;
+  lastTaskCore = -1;
+  lastTaskStack = 0;
+  gpsRxBuf = 0;
+  wifiApOk = true;
+  wifiApCalls = 0;
+  wifiApSsid.clear();
+  wifiApPass.clear();
+  wifiMode = 0;
+  wifiClients = 0;
+  httpServe = nullptr;
+  prefsClear();
 }
 
 void runFor(unsigned long ms) {
@@ -86,10 +137,13 @@ uint32_t analogReadMilliVolts(uint8_t pin) {
 }
 void analogWrite(uint8_t pin, int val) { digitalWrite(pin, val > 127 ? HIGH : LOW); }
 
+float temperatureRead() { return sim::chipTempC; }
+
 unsigned long millis() { return sim::now; }
 unsigned long micros() { return sim::now * 1000UL; }
 void delay(unsigned long ms) { sim::now += ms; }
 void delayMicroseconds(unsigned int) {}
+void vTaskDelay(TickType_t ticks) { sim::now += ticks; }
 
 long random(long max) { return max > 0 ? std::rand() % max : 0; }
 long random(long min, long max) { return max > min ? min + std::rand() % (max - min) : min; }
@@ -115,14 +169,20 @@ size_t Print::print(double v, int digits) {
   return write(b);
 }
 
+void HardwareSerial::begin(unsigned long baud, uint32_t, int8_t rxPin, int8_t txPin, bool) {
+  if (uart_ == 1) { sim::gpsBaud = baud; sim::gpsRxPin = rxPin; sim::gpsTxPin = txPin; }
+}
+
 int HardwareSerial::read() {
-  if (sim::serialIn.empty()) return -1;
-  int c = (uint8_t)sim::serialIn[0];
-  sim::serialIn.erase(0, 1);
+  if (in_->empty()) return -1;
+  int c = (uint8_t)(*in_)[0];
+  in_->erase(0, 1);
   return c;
 }
 
 HardwareSerial Serial;
+HardwareSerial Serial1(&sim::gpsIn, &sim::gpsOut, 1);
+HardwareSerial Serial2(&sim::serial2In, &sim::serial2Out, 2);
 
 // ---------------- Wire / SPI ----------------
 uint8_t TwoWire::endTransmission(bool) {
@@ -131,4 +191,6 @@ uint8_t TwoWire::endTransmission(bool) {
 }
 
 TwoWire Wire;
+EspClass ESP;
+WiFiClass WiFi;
 SPIClass SPI;

@@ -1,0 +1,3 @@
+# Arduino IDE 2 / arduino-cli defaults for this sketch (board + port preselected).
+default_fqbn: esp32:esp32:esp32s3:CDCOnBoot=default,FlashSize=4M,PSRAM=disabled,UploadSpeed=921600
+default_port: serial:///dev/cu.usbserial-A5069RR4

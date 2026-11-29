@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>trip_tracker: car trip tracker (ESP32-S3, GPS, accelerometer)</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --fg-fb: #1b1f24; --mut-fb: #5b6470; --bd-fb: #c9ced6; --bg-fb: #ffffff;
+    --fg: var(--foreground, var(--fg-fb));
+    --mut: var(--muted-foreground, var(--mut-fb));
+    --bd: var(--border, var(--bd-fb));
+    --bg: var(--background, var(--bg-fb));
+    --cd: var(--card, rgba(127,127,127,.06));
+    --pri: var(--primary, #2563eb);
+    --hot: var(--destructive, #dc2626);
+    --warn: var(--warning, #d97706);
+    --ok: var(--success, #16a34a);
+    --rad: var(--radius, 10px);
+    --mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    --n-3v3: #f76b15; --n-5v: #e5484d; --n-gnd: #8b8d98; --n-tx: #14b8a6; --n-rx: #94a3b8;
+    --n-x: #8e4ec6; --n-y: #30a46c; --n-z: #a16207; --n-sda: #3e63dd; --n-scl: #d4a30a; --n-led: #e93d82;
+    --n-v12: #dc2626; --n-vprot: #c026d3; --n-vdiv: #0891b2; --n-vsense: #3e63dd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg-fb: #e6e8eb; --mut-fb: #a3abb6; --bd-fb: #3a404a; --bg-fb: #15181d; }
+  }
+  * { box-sizing: border-box; }
+  body { font-family: var(--font-sans, system-ui, -apple-system, Segoe UI, sans-serif); color: var(--fg); background: var(--bg); margin: 0; line-height: 1.5; padding: 0 12px 40px; }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; margin: .4rem 0 .3rem; }
+  h2 { font-size: 1.12rem; margin: 1.6rem 0 .5rem; scroll-margin-top: 12px; }
+  h3 { font-size: .98rem; margin: .2rem 0 .3rem; }
+  p { margin: .35rem 0; }
+  a { color: var(--pri); }
+  .sub { color: var(--mut); font-size: .92rem; }
+  code, kbd { font-family: var(--mono); font-size: .86em; }
+  .topnav { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 10px 0; border-bottom: 1px solid var(--bd); margin-bottom: 8px; }
+  .topnav a { padding: 5px 11px; border-radius: 8px; border: 1px solid var(--bd); text-decoration: none; color: var(--fg); font-size: .88rem; }
+  .topnav a[aria-current="page"] { background: var(--pri); border-color: var(--pri); color: var(--primary-foreground, #fff); }
+  .topnav a:hover { border-color: var(--pri); }
+  .box { background: var(--cd); border: 1px solid var(--bd); border-radius: var(--rad); padding: 14px; margin: 10px 0; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .warn { border-left: 4px solid var(--hot); padding: 8px 12px; background: var(--cd); border-radius: 6px; margin: 8px 0; font-size: .92rem; }
+  .note { border-left: 4px solid var(--pri); padding: 8px 12px; background: var(--cd); border-radius: 6px; margin: 8px 0; font-size: .92rem; }
+  .assume { border-left: 4px solid var(--warn); padding: 8px 12px; background: var(--cd); border-radius: 6px; margin: 8px 0; font-size: .88rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 10px 0; }
+  button, select, textarea, input[type=number] { font: inherit; font-size: .88rem; padding: 6px 11px; border-radius: 8px; border: 1px solid var(--bd); background: transparent; color: var(--fg); }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--pri); }
+  button[aria-pressed="true"], button[aria-selected="true"] { background: var(--pri); border-color: var(--pri); color: var(--primary-foreground, #fff); }
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--ring, var(--pri)); outline-offset: 2px; }
+  label { font-size: .88rem; }
+  input[type=range] { width: 220px; max-width: 100%; vertical-align: middle; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  td, th { border-bottom: 1px solid var(--bd); padding: 5px 6px; text-align: left; vertical-align: top; }
+  th { color: var(--mut); font-weight: 600; }
+  .tscroll { overflow-x: auto; }
+  pre { font-family: var(--mono); font-size: .84rem; background: var(--cd); border: 1px solid var(--bd); border-radius: 8px; padding: 10px 12px; overflow-x: auto; margin: 6px 0; white-space: pre; }
+  .pill { display: inline-block; font-size: .75rem; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--bd); color: var(--mut); }
+  .st-ok { color: var(--ok); } .st-warn { color: var(--warn); } .st-bad { color: var(--hot); }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .hidden { display: none !important; }
+  .scrollx { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  svg { color: var(--fg); }
+  svg text { fill: var(--fg); font-family: inherit; }
+  @media (max-width: 600px) { body { padding: 0 8px 30px; } h1 { font-size: 1.2rem; } }
+  .tscroll table { min-width: 560px; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 10px 0; }
+  .card { display: block; border: 1px solid var(--bd); border-radius: var(--rad); padding: 12px 14px; background: var(--cd); text-decoration: none; color: var(--fg); }
+  .card:hover, .card:focus-visible { border-color: var(--pri); }
+  .card b { display: block; color: var(--pri); margin-bottom: 2px; }
+  .card span { font-size: .88rem; color: var(--mut); }
+  .cmd { position: relative; }
+  .cmd button { position: absolute; top: 6px; right: 6px; font-size: .75rem; padding: 2px 8px; }
+  .cmd pre { padding-right: 70px; }
+  .flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; font-size: .86rem; }
+  .flow span.n { border: 1px solid var(--bd); border-radius: 8px; padding: 3px 9px; }
+  .flow span.a { color: var(--mut); }
+  .stat td:first-child { white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="topnav" aria-label="trip_tracker docs"><a href="index.html" aria-current="page">Overview</a><a href="wiring-diagram.html">Wiring diagram</a><a href="circuit-explainer.html">Circuit explainer</a><a href="build-guide.html">Build guide</a></nav>
+<h1>trip_tracker</h1>
+<p class="sub">A standalone car trip tracker. ESP32-S3 DevKitC-1 N16R8, NEO-6M GPS, GY-61 analog accelerometer, 3.5" ILI9488 TFT.</p>
+
+<div class="box">
+<h2 style="margin-top:0">What it is</h2>
+<p>It reads GPS position, speed, heading and time, and longitudinal, lateral and vertical g. It shows the live trip on a 3.5" TFT and
+serves a WiFi dashboard from its own access point (<code>trip_tracker</code>, <code>http://192.168.4.1</code>). It flags harsh braking, harsh
+acceleration and hard cornering.</p>
+<p>The unit is passive. It has no outputs into the car and taps nothing except one fused, ignition-switched 12 V feed (stage 2).
+It shares nothing with <code>hj60_coolant</code>.</p>
+<div class="flow" aria-label="Signal flow">
+  <span class="n">GPS NEO-6M (UART1)</span><span class="a">+</span><span class="n">GY-61 (ADC1)</span><span class="a">→</span><span class="n">ESP32-S3: parser, filter, event detector</span><span class="a">→</span>
+  <span class="n">TFT</span><span class="a">,</span><span class="n">status LED</span><span class="a">,</span><span class="n">WiFi dashboard</span><span class="a">,</span><span class="n">serial log</span>
+</div>
+</div>
+
+<h2>The pages</h2>
+<div class="cards">
+  <a class="card" href="wiring-diagram.html"><b>Wiring diagram</b><span>Interactive bench schematic and the 12 V car front end. Click a wire to light the net. Pin and wiring tables.</span></a>
+  <a class="card" href="circuit-explainer.html"><b>Circuit explainer</b><span>GY-61 volts to g, the event detector simulator, an NMEA checksum tool, the state machines, the 12 V protection parts.</span></a>
+  <a class="card" href="build-guide.html"><b>Build guide</b><span>Bench build, bring-up checklist with ticks, tumble calibration, mounting, dashboard use.</span></a>
+</div>
+<p class="sub">Source docs (Markdown): <a href="../README.md">hardware README</a>, <a href="../architecture.md">architecture</a>,
+ADRs <a href="../../../../docs/adr/0013-trip-tracker-on-esp32-s3.md">0013</a>, <a href="../../../../docs/adr/0014-trip-tracker-own-nmea-parser.md">0014</a>,
+<a href="../../../../docs/adr/0015-trip-tracker-wokwi-standins.md">0015</a>, <a href="../../../../docs/adr/0016-trip-tracker-gps-and-accel-parts.md">0016</a> (all Proposed).</p>
+
+<h2>Pins at a glance</h2>
+<div class="tscroll"><table>
+<tr><th>Function</th><th>GPIO</th><th>Note</th></tr>
+<tr><td>GPS TX → ESP RX</td><td>18</td><td>UART1 RX, 9600 8N1. GPS VCC on 5V.</td></tr>
+<tr><td>ESP TX → GPS RX</td><td>17</td><td>UART1 TX</td></tr>
+<tr><td>GY-61 X / Y / Z</td><td>4 / 5 / 6</td><td>ADC1. GY-61 VCC on 3V3.</td></tr>
+<tr><td>TFT CS / DC / RESET</td><td>10 / 9 / 8</td><td>ILI9488 3.5" SPI, same as hj60_coolant. VCC on 3V3. MISO not connected.</td></tr>
+<tr><td>TFT SDI (MOSI) / SCK</td><td>11 / 12</td><td>FSPI default pins</td></tr>
+<tr><td>TFT LED (backlight)</td><td>13</td><td>hj60 uses 18, but 18 is the GPS RX here. Check the module first (step B3).</td></tr>
+<tr><td>Status LED</td><td>21</td><td>Through 330 Ω, active HIGH</td></tr>
+<tr><td>Supply sense (optional, stage 2)</td><td>7</td><td>100k/10k divider, ×11</td></tr>
+</table></div>
+
+<h2 id="quickstart">Quick start</h2>
+<ol>
+<li>Wire the bench build and pass the power checks: <a href="build-guide.html#wire">build guide</a>, <a href="wiring-diagram.html">wiring diagram</a>.</li>
+<li>From the repo root, run the loop. Native tests always run. <code>make sim</code> needs <code>WOKWI_CLI_TOKEN</code> in <code>.env</code>.
+Upload flashes a real board: only when you mean to.</li>
+</ol>
+<div class="cmd"><button id="copy">Copy</button><pre id="cmds">make test P=trip_tracker
+make sim P=trip_tracker
+make promote P=trip_tracker
+make upload P=trip_tracker PORT=/dev/cu.usbserial-XXXX</pre></div>
+<ol start="3">
+<li>Calibrate: <a href="build-guide.html#cal1">tumble</a> on the bench, <a href="build-guide.html#cal2">level</a> in the car.</li>
+<li>Join WiFi <code>trip_tracker</code>, open <code>http://192.168.4.1</code>: <a href="build-guide.html#dash">dashboard</a>.</li>
+</ol>
+
+<h2>Status</h2>
+<div class="box">
+<p><b>Design stage. Simulation only. Nothing is verified on real hardware yet.</b></p>
+<div class="tscroll"><table class="stat">
+<tr><th>Item</th><th>Status</th></tr>
+<tr><td>Stage 1 bench (USB)</td><td>Designed. Wiring and bring-up steps written. Not built.</td></tr>
+<tr><td>Stage 2 12 V front end</td><td>Designed (follows ADR 0009). Not built.</td></tr>
+<tr><td>Wokwi sim</td><td>Stand-ins: custom NEO-6M chip and three potentiometers for the GY-61 (ADR 0015). g-math is proven by native tests, not by Wokwi.</td></tr>
+<tr><td>Thresholds, timings, serial commands</td><td>Proposed defaults in the architecture doc. The sketch owns the final values.</td></tr>
+<tr><td>ADRs 0013-0016</td><td>Proposed, not yet accepted.</td></tr>
+</table></div>
+<p class="sub">These pages describe the design. They do not report test results. Run <code>make test P=trip_tracker</code> for those.</p>
+</div>
+
+<div class="warn"><b>Mount it in the cabin only.</b> The ESP32-S3 N16R8 module is rated -40 to 65 °C. Keep it out of direct sun and out of the engine bay.
+Never run USB and the 12 V feed together until step B2 shows a diode between VBUS and the 5V pin.</div>
+</div>
+<script>
+(function () {
+  var b = document.getElementById('copy'), pre = document.getElementById('cmds');
+  function done() { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1400); }
+  function fallback() {
+    try { var r = document.createRange(); r.selectNodeContents(pre); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); s.removeAllRanges(); done(); } catch (e) { b.textContent = 'Select and copy'; }
+  }
+  b.addEventListener('click', function () {
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(pre.textContent).then(done, fallback); return; } } catch (e) {}
+    fallback();
+  });
+})();
+</script>
+</body>
+</html>

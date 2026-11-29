@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>trip_tracker build guide</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --fg-fb: #1b1f24; --mut-fb: #5b6470; --bd-fb: #c9ced6; --bg-fb: #ffffff;
+    --fg: var(--foreground, var(--fg-fb));
+    --mut: var(--muted-foreground, var(--mut-fb));
+    --bd: var(--border, var(--bd-fb));
+    --bg: var(--background, var(--bg-fb));
+    --cd: var(--card, rgba(127,127,127,.06));
+    --pri: var(--primary, #2563eb);
+    --hot: var(--destructive, #dc2626);
+    --warn: var(--warning, #d97706);
+    --ok: var(--success, #16a34a);
+    --rad: var(--radius, 10px);
+    --mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    --n-3v3: #f76b15; --n-5v: #e5484d; --n-gnd: #8b8d98; --n-tx: #14b8a6; --n-rx: #94a3b8;
+    --n-x: #8e4ec6; --n-y: #30a46c; --n-z: #a16207; --n-sda: #3e63dd; --n-scl: #d4a30a; --n-led: #e93d82;
+    --n-v12: #dc2626; --n-vprot: #c026d3; --n-vdiv: #0891b2; --n-vsense: #3e63dd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg-fb: #e6e8eb; --mut-fb: #a3abb6; --bd-fb: #3a404a; --bg-fb: #15181d; }
+  }
+  * { box-sizing: border-box; }
+  body { font-family: var(--font-sans, system-ui, -apple-system, Segoe UI, sans-serif); color: var(--fg); background: var(--bg); margin: 0; line-height: 1.5; padding: 0 12px 40px; }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; margin: .4rem 0 .3rem; }
+  h2 { font-size: 1.12rem; margin: 1.6rem 0 .5rem; scroll-margin-top: 12px; }
+  h3 { font-size: .98rem; margin: .2rem 0 .3rem; }
+  p { margin: .35rem 0; }
+  a { color: var(--pri); }
+  .sub { color: var(--mut); font-size: .92rem; }
+  code, kbd { font-family: var(--mono); font-size: .86em; }
+  .topnav { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 10px 0; border-bottom: 1px solid var(--bd); margin-bottom: 8px; }
+  .topnav a { padding: 5px 11px; border-radius: 8px; border: 1px solid var(--bd); text-decoration: none; color: var(--fg); font-size: .88rem; }
+  .topnav a[aria-current="page"] { background: var(--pri); border-color: var(--pri); color: var(--primary-foreground, #fff); }
+  .topnav a:hover { border-color: var(--pri); }
+  .box { background: var(--cd); border: 1px solid var(--bd); border-radius: var(--rad); padding: 14px; margin: 10px 0; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .warn { border-left: 4px solid var(--hot); padding: 8px 12px; background: var(--cd); border-radius: 6px; margin: 8px 0; font-size: .92rem; }
+  .note { border-left: 4px solid var(--pri); padding: 8px 12px; background: var(--cd); border-radius: 6px; margin: 8px 0; font-size: .92rem; }
+  .assume { border-left: 4px solid var(--warn); padding: 8px 12px; background: var(--cd); border-radius: 6px; margin: 8px 0; font-size: .88rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 10px 0; }
+  button, select, textarea, input[type=number] { font: inherit; font-size: .88rem; padding: 6px 11px; border-radius: 8px; border: 1px solid var(--bd); background: transparent; color: var(--fg); }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--pri); }
+  button[aria-pressed="true"], button[aria-selected="true"] { background: var(--pri); border-color: var(--pri); color: var(--primary-foreground, #fff); }
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--ring, var(--pri)); outline-offset: 2px; }
+  label { font-size: .88rem; }
+  input[type=range] { width: 220px; max-width: 100%; vertical-align: middle; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  td, th { border-bottom: 1px solid var(--bd); padding: 5px 6px; text-align: left; vertical-align: top; }
+  th { color: var(--mut); font-weight: 600; }
+  .tscroll { overflow-x: auto; }
+  pre { font-family: var(--mono); font-size: .84rem; background: var(--cd); border: 1px solid var(--bd); border-radius: 8px; padding: 10px 12px; overflow-x: auto; margin: 6px 0; white-space: pre; }
+  .pill { display: inline-block; font-size: .75rem; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--bd); color: var(--mut); }
+  .st-ok { color: var(--ok); } .st-warn { color: var(--warn); } .st-bad { color: var(--hot); }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .hidden { display: none !important; }
+  .scrollx { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  svg { color: var(--fg); }
+  svg text { fill: var(--fg); font-family: inherit; }
+  @media (max-width: 600px) { body { padding: 0 8px 30px; } h1 { font-size: 1.2rem; } }
+  .tscroll table { min-width: 560px; }
+
+  .toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .toc a { font-size: .85rem; padding: 3px 10px; border: 1px solid var(--bd); border-radius: 99px; text-decoration: none; color: var(--fg); }
+  .toc a:hover { border-color: var(--pri); }
+  .prog { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 6px 0; border-bottom: 1px solid var(--bd); display: flex; gap: 10px; align-items: center; font-size: .85rem; }
+  .bar { flex: 1; height: 8px; border-radius: 4px; background: rgba(127,127,127,.25); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .2s; }
+  tr.done td { opacity: .55; }
+  input.ck { width: 18px; height: 18px; }
+  ol.steps > li { margin: 6px 0; }
+  .copy { float: right; font-size: .75rem; padding: 2px 8px; margin: 4px 4px 0 0; }
+  .tum input[type=number] { width: 90px; }
+  .tum td { vertical-align: middle; }
+  h2 { scroll-margin-top: 50px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="topnav" aria-label="trip_tracker docs"><a href="index.html">Overview</a><a href="wiring-diagram.html">Wiring diagram</a><a href="circuit-explainer.html">Circuit explainer</a><a href="build-guide.html" aria-current="page">Build guide</a></nav>
+<h1>trip_tracker build guide</h1>
+<p class="sub">Stage 1: bench build on USB. Stage 2: 12 V in the car. Steps follow <code>../README.md</code>. The design is not
+verified on real hardware yet: write your measured values down as you go, and report differences.</p>
+<div class="toc">
+  <a href="#parts">1. Parts</a><a href="#wire">2. Wire the bench</a><a href="#bringup">3. Bring-up checks</a><a href="#software">4. Build and flash</a>
+  <a href="#cal1">5. Tumble calibration</a><a href="#mount">6. Mount in the car</a><a href="#cal2">7. Level calibration</a>
+  <a href="#frontend">8. 12 V front end</a><a href="#incar">9. In-car checks</a><a href="#dash">10. Dashboard</a>
+</div>
+<div class="prog" role="status"><span id="progTxt">0 / 0 checks</span><div class="bar"><i id="progBar"></i></div><button id="resetTicks" title="Clear all ticks">Reset ticks</button></div>
+
+<h2 id="parts">1. Parts (stage 1, bench)</h2>
+<div class="tscroll"><table>
+<tr><th>Qty</th><th>Part</th><th>Notes</th></tr>
+<tr><td>1</td><td>ESP32-S3 DevKitC-1 N16R8 (owned)</td><td>Module rated -40 to 65 °C. GPIO26-37 are flash/PSRAM: do not use.</td></tr>
+<tr><td>1</td><td>GPS GY-NEO6MV2 (NEO-6M)</td><td>3-5 V in, 3.3 V logic, 9600 8N1. About USD 6.</td></tr>
+<tr><td>1</td><td>GY-61 (ADXL335)</td><td>±3 g analog. Some boards regulate to 3.0 V. About USD 4.</td></tr>
+<tr><td>1</td><td>ILI9488 3.5" 480x320 SPI TFT (same as hj60_coolant)</td><td>3.3 V logic, MISO not connected. Pin order varies: wire by the silkscreen. Check the LED pin (step B3).</td></tr>
+<tr><td>1 (optional)</td><td>NPN (2N2222 / S8050) + 1 kΩ, or a logic-level MOSFET</td><td>Backlight switch, only if the module has no transistor on the LED pin. Or tie LED to 3V3.</td></tr>
+<tr><td>1</td><td>Red or amber LED + 330 Ω resistor</td><td>Not green/blue/white (about 1 mA at 3.3 V).</td></tr>
+<tr><td>3 (optional)</td><td>1 MΩ resistors, GPIO4/5/6 to GND</td><td>Broken-wire detection. Fit <b>before</b> calibration (shifts gain/offset ~3%).</td></tr>
+<tr><td>1</td><td>USB cable to the DevKit <b>UART</b> port</td><td>Power and console.</td></tr>
+<tr><td>-</td><td>Perfboard, locking connectors, 24-26 AWG wire, heat-shrink</td><td>No breadboard or loose Dupont wires in the car.</td></tr>
+<tr><td>1</td><td>ABS/PC vented enclosure, size TBD</td><td>ESP32 + GY-61 rigid inside. TFT in a front window. A 3.5" module is roughly 85-100 mm wide: measure it first.</td></tr>
+</table></div>
+<p class="sub">Tools: multimeter (DC volts), USB power meter, spirit level or phone level app. Stage 2 parts are in the
+<a href="wiring-diagram.html#car">12 V wiring view</a>.</p>
+
+<h2 id="wire">2. Wire the bench</h2>
+<div class="warn"><b>TFT: wire by the silkscreen.</b> Check its LED pin draw before you wire it to GPIO13 (B3). It and the backlight load the DevKit 3V3 LDO, which is tight at WiFi peaks. Do the power-only checks B3, B4 and B5 before you connect a module's signal wires.</div>
+<ol class="steps">
+  <li>Read each module's silkscreen. Do not trust pin position, especially on the TFT.</li>
+  <li>Power the DevKit alone and pass <a href="#step-B1">B1</a>.</li>
+  <li>TFT: 3V3 + GND first and check the LED pin current (<a href="#step-B3">B3</a>), then CS to GPIO10, RESET to GPIO8, DC/RS to GPIO9, SDI to GPIO11, SCK to GPIO12, LED to GPIO13. Leave SDO open (<a href="#step-B3b">B3b</a>).</li>
+  <li>GY-61: VCC to 3V3, GND to GND, then X to GPIO4, Y to GPIO5, Z to GPIO6 (<a href="#step-B4">B4</a>, B4b, B4c). Leave ST open.</li>
+  <li>GPS: VCC to the 5V pin, GND to GND (<a href="#step-B5">B5</a>), then GPS TX to GPIO18 and GPS RX to GPIO17 (B5b).</li>
+  <li>LED: GPIO21 to 330 Ω to the anode, cathode to GND (<a href="#step-B6">B6</a>).</li>
+</ol>
+<p>Pin table, wiring table and the interactive diagram: <a href="wiring-diagram.html#bench">wiring page</a>.
+Suggested wire colours: red 5 V, orange 3V3, black GND, white GPS TX, grey GPS RX, violet X, green Y, brown Z, blue CS, yellow RESET, cyan DC, blue/white SDI, yellow/white SCK, pink LED.</p>
+
+<h2 id="bringup">3. Bring-up checklist (real hardware)</h2>
+<p class="sub">Multimeter on DC volts, black lead on DevKit GND, unless the step says otherwise. Do the steps in order. Your ticks are
+saved in this browser only.</p>
+<div class="tscroll"><table><tr><th>Done</th><th>Step</th><th>Setup</th><th>Measure</th><th>Expect</th><th>If not</th></tr><tr id="step-B1"><td><input type="checkbox" class="ck" data-k="B1" aria-label="Done: B1"></td><td><b>B1</b></td><td>DevKit alone on USB (UART port)</td><td>5V pin; 3V3 pin (black lead on GND)</td><td>4.6-5.2 V; 3.25-3.35 V</td><td>Other cable or port; check for a short</td></tr><tr id="step-B2"><td><input type="checkbox" class="ck" data-k="B2" aria-label="Done: B2"></td><td><b>B2</b></td><td><i>Only if you will use 12 V.</i> USB <b>unplugged</b>. Bench supply 5.0 V, 300 mA limit, into the 5V pin. Plug a USB cable into the UART port, other end loose. At the loose end put a <b>1 kΩ resistor across VBUS and GND</b>. Repeat on the second (native USB) port.</td><td>VBUS to GND, loaded with 1 kΩ</td><td>~0 V on both ports = a diode blocks back-feed</td><td>~5 V = no diode. Never connect USB and 12 V together. Write it in the README. (Without the 1 kΩ, diode leakage into the meter can read several volts.)</td></tr><tr id="step-B3"><td><input type="checkbox" class="ck" data-k="B3" aria-label="Done: B3"></td><td><b>B3</b></td><td>TFT on 3V3 + GND <b>only</b> (check the silkscreen: pin order varies). Signals and LED pin <b>not</b> wired to the ESP. Set any 3.3 V / 5 V jumper per the module sheet (TBD for your module). Then LED pin to 3V3 through a meter on the 200 mA range (simulates GPIO13 HIGH).</td><td>TFT VCC pin at the module; current into the LED pin</td><td>VCC 3.25-3.35 V. LED pin current under about 20 mA (the module has a backlight transistor). Note whether the backlight lights with the LED pin open.</td><td>VCC under about 3.0 V: the module regulator is in the path; change the jumper or feed 5V. LED pin 60-100 mA: no transistor, so do <b>not</b> drive it from GPIO13. Fit the backlight switch or tie LED to 3V3.</td></tr><tr id="step-B3b"><td><input type="checkbox" class="ck" data-k="B3b" aria-label="Done: B3b"></td><td><b>B3b</b></td><td>Wire CS to 10, RESET to 8, DC/RS to 9, SDI to 11, SCK to 12, LED to 13 (SDO open). Boot the firmware. The firmware cannot detect the TFT (MISO not connected), so this check is visual.</td><td>Screen and backlight</td><td>Backlight on and the trip screen within about 1 s of boot. Backlight adds 60-100 mA on a USB meter.</td><td>White or black screen: RESET or the module jumper. Backlight but no picture: CS / DC / SDI / SCK swapped. No backlight: LED pin or switch. Wrong colours: wrong driver (must be ILI9488).</td></tr><tr id="step-B4"><td><input type="checkbox" class="ck" data-k="B4" aria-label="Done: B4"></td><td><b>B4</b></td><td>GY-61 powered from 3V3 + GND, unit flat, component side up</td><td>GY-61 VCC pin; ADXL335 supply Vs (output of the small SOT-23 "662K" LDO, or the top of the 0.1 µF next to the ADXL335)</td><td>VCC 3.25-3.35 V; <b>Vs 2.95-3.35 V: write it down</b> (some boards are 3.0 V, some 3.3 V)</td><td>Vs 0 V: bad LDO. Vs over 3.6 V: stop, the ADXL335 limit is 3.6 V</td></tr><tr id="step-B4b"><td><input type="checkbox" class="ck" data-k="B4b" aria-label="Done: B4b"></td><td><b>B4b</b></td><td>Same</td><td>X, Y, Z output pins</td><td>X ≈ Y ≈ Vs/2 (± 0.15 V); Z ≈ Vs/2 + 0.3 V</td><td>Stuck at 0 V or Vs: dead axis or short</td></tr><tr id="step-B4c"><td><input type="checkbox" class="ck" data-k="B4c" aria-label="Done: B4c"></td><td><b>B4c</b></td><td>Wire X to GPIO4, Y to GPIO5, Z to GPIO6. Compare the firmware mV log with the meter on each pin</td><td>Difference</td><td>Within ± 30 mV</td><td>Larger: ADC calibration issue; note the offset</td></tr><tr id="step-B5"><td><input type="checkbox" class="ck" data-k="B5" aria-label="Done: B5"></td><td><b>B5</b></td><td>GPS powered from 5V + GND only, TX/RX <b>not</b> wired to the ESP</td><td>GPS VCC; GPS TX to GND</td><td>VCC 4.6-5.2 V; TX 2.9-3.4 V (UART idle high; the meter averages the 1 Hz bursts)</td><td>TX over 3.6 V: power the GPS from 3V3 instead and re-measure. Never connect over 3.6 V to GPIO18</td></tr><tr id="step-B5b"><td><input type="checkbox" class="ck" data-k="B5b" aria-label="Done: B5b"></td><td><b>B5b</b></td><td>Wire TX to GPIO18, RX to GPIO17. Unit near a window or outside</td><td>Serial log</td><td>NMEA (<code>$GPRMC</code>, <code>$GPGGA</code>) within 2 s; fix within 30-60 s cold (the GPS breakout LED blinks at 1 Hz once fixed)</td><td>No sentences: TX/RX swapped or wrong baud. No fix after 5 min outdoors: antenna (u.FL seated?)</td></tr><tr id="step-B6"><td><input type="checkbox" class="ck" data-k="B6" aria-label="Done: B6"></td><td><b>B6</b></td><td>Red/amber status LED on GPIO21</td><td>Voltage across the 330 Ω when on</td><td>~1.2-1.4 V (≈ 4 mA). A green/blue/white LED reads ~0.3 V (≈ 1 mA, dim).</td><td>0 V: LED reversed</td></tr><tr id="step-B7"><td><input type="checkbox" class="ck" data-k="B7" aria-label="Done: B7"></td><td><b>B7</b></td><td>Whole unit on USB through a USB power meter, WiFi AP on, phone connected, backlight on. Meter or scope on the DevKit 3V3 pin.</td><td>Current at 5 V; 3V3 minimum during WiFi TX</td><td>220-340 mA average. 3V3 stays above 3.0 V.</td><td>Over 450 mA steady: look for a hot part. 3V3 below 3.0 V: feed TFT VCC from 5V (see the README power section).</td></tr></table></div>
+
+<h2 id="software">4. Build, test, flash</h2>
+<p>From the repo root. Native tests always run. Wokwi needs <code>WOKWI_CLI_TOKEN</code> in the gitignored <code>.env</code>.
+Uploading flashes a real board: only do it when you mean to.</p>
+<pre id="cmds">make test P=trip_tracker
+make sim P=trip_tracker
+make promote P=trip_tracker
+make upload P=trip_tracker PORT=/dev/cu.usbserial-XXXX</pre>
+<p class="sub">Find the port with <code>ls /dev/cu.*</code>. Use the UART port of the DevKit. Open the serial monitor at the baud in
+<code>project.env</code>. Expect <code>trip_tracker boot ok reset=&lt;reason&gt;</code>, then <code>gps ... -&gt; ...</code> lines
+(proposed log format).</p>
+
+<h2 id="cal1">5. Calibration part 1: 6-position tumble (bench, once per GY-61)</h2>
+<p>You need a flat, level table and the GY-61 already fixed in its enclosure (or on a small square block). Warm up 5 minutes first (zero-g drifts with temperature).</p>
+<div class="assume"><b>Serial command names are proposed.</b> The sketch may not have them yet (none found at the time of writing). Check the
+sketch, and report any difference.</div>
+<div class="tscroll"><table>
+<tr><th>Step</th><th>Position</th><th>Axis reads +1 g</th><th>Command</th></tr>
+<tr><td>0</td><td>Start tumble</td><td></td><td><code>cal</code></td></tr>
+<tr><td>1</td><td>Component side up (normal)</td><td>+Z</td><td><code>cal z+</code></td></tr>
+<tr><td>2</td><td>Upside down</td><td>−Z</td><td><code>cal z-</code></td></tr>
+<tr><td>3</td><td>Standing on its back edge, X arrow up</td><td>+X</td><td><code>cal x+</code></td></tr>
+<tr><td>4</td><td>X arrow down</td><td>−X</td><td><code>cal x-</code></td></tr>
+<tr><td>5</td><td>Y arrow up</td><td>+Y</td><td><code>cal y+</code></td></tr>
+<tr><td>6</td><td>Y arrow down</td><td>−Y</td><td><code>cal y-</code></td></tr>
+<tr><td>7</td><td>Store zero and gain in NVS</td><td></td><td><code>cal save</code></td></tr>
+<tr><td>-</td><td>Forget the calibration (back to UNCAL)</td><td></td><td><code>cal clear</code></td></tr>
+<tr><td>-</td><td>Print state</td><td></td><td><code>status</code></td></tr>
+</table></div>
+<p class="sub">For each position: place the unit, keep it still, then send the command. The firmware averages at least 2 s (1000+ samples) of each axis in mV.
+Per axis: <code>zero_mV = (up + down) / 2</code>, <code>gain_mV_per_g = (up − down) / 2</code>. The firmware should reject out-of-range values and ask you to redo.
+Expected result line: <code>cal tumble ok zx=&lt;mV&gt; gx=&lt;mV/g&gt; ...</code> or <code>cal tumble reject &lt;why&gt;</code>.</p>
+<h3>Check your numbers</h3>
+<p class="sub">Type the six averaged mV readings (or copy them from the serial log) to see the same checks as the firmware.</p>
+<div class="box tum">
+<div class="controls"><label>Vs measured in B4 (V) <input type="number" id="tVs" value="3.3" step="0.01" min="2.5" max="3.6"></label><button id="tEx">Fill example</button></div>
+<div class="tscroll"><table>
+<tr><th>Axis</th><th>mV, +1 g (up)</th><th>mV, −1 g (down)</th><th>zero (mV)</th><th>gain (mV/g)</th><th>Verdict</th></tr>
+<tr><td><b>X</b></td><td><input type="number" id="tXu" step="1"></td><td><input type="number" id="tXd" step="1"></td><td id="tXz"></td><td id="tXg"></td><td id="tXv"></td></tr>
+<tr><td><b>Y</b></td><td><input type="number" id="tYu" step="1"></td><td><input type="number" id="tYd" step="1"></td><td id="tYz"></td><td id="tYg"></td><td id="tYv"></td></tr>
+<tr><td><b>Z</b></td><td><input type="number" id="tZu" step="1"></td><td><input type="number" id="tZd" step="1"></td><td id="tZz"></td><td id="tZg"></td><td id="tZv"></td></tr>
+</table></div>
+<p class="sub">Limits: gain 270-360 mV/g (nominal 300 at 3.0 V, 330 at 3.3 V); X and Y zero within Vs/2 ± 150 mV; Z zero within Vs/2 ± 300 mV.
+Also, in every position the two other axes must read 0 ± 0.05 g after the correction (not checked here).</p>
+</div>
+
+<h2 id="mount">6. Mount in the car</h2>
+<ul>
+<li><b>Temperature is the hard limit.</b> The N16R8 module is rated -40 to 65 °C, the TFT module TBD (check the listing), the GPS and ADXL335 85 °C. Main unit in the cabin, out of direct sun: lower dash, centre console or under the seat. Never on the dash top, never under the hood.</li>
+<li><b>GPS antenna needs sky view</b>, ceramic patch facing up. Best: GPS breakout on a 0.5-1 m lead behind the rear-view mirror (9600 baud and 5 V run fine on 1 m of 4-core cable). A metallized (athermic) windscreen can block GPS. No fix after 5 minutes outside means the glass is a likely cause.</li>
+<li><b>Accelerometer: rigid, on the main unit, aligned with the car.</b> X = forward, Y = left, Z = up. Mount the GY-61 flat, component side up, silkscreen X arrow to the front. Screw it down on M2 standoffs, no foam tape. Fix the enclosure to a rigid part, not a flexible trim panel or a suction cup. Square the X axis to the centreline: a 10° yaw error leaks 17% of braking into the lateral axis, and calibration cannot see yaw.</li>
+<li>Sign convention after calibration: accelerating +X, braking −X, left turn +Y, right turn −Y. At rest Z ≈ +1 g.</li>
+<li>Solder to perfboard, locking connectors, strain relief on every cable. Keep the 12 V lead away from the ignition coil, alternator and ECU harness.</li>
+</ul>
+
+<h2 id="cal2">7. Calibration part 2: mount level (in the car, after every remount)</h2>
+<ol class="steps">
+<li>Park on the flattest ground you have, engine running, nobody moving in the car.</li>
+<li>Press <b>Level</b> on the dashboard. The firmware averages 5 s and stores the gravity vector. (No serial command was given for this step: dashboard button, serial command TBD.)</li>
+<li>Turn the car around 180° on the same spot and run Level again. The two runs are averaged, which cancels the slope of the ground (a 2% slope is 0.02 g).</li>
+<li>A parked car must now read X = 0 ± 0.03 g, Y = 0 ± 0.03 g, Z = 1.00 ± 0.03 g.</li>
+<li>Sign check, parked: lift the front of the unit (or drive nose-up onto a ramp): X must rise. Lift the left side: Y must rise. If one is backwards, fix it with <code>ACC_SIGN_X/Y/Z</code> (or the axis swap), not by guessing, and redo Level.</li>
+<li>Yaw check on a quiet road: brake firmly in a straight line. Y should stay under 15% of X. If not, the mount is twisted: square it and redo Level.</li>
+</ol>
+
+<h2 id="frontend">8. Stage 2: 12 V front end on the bench</h2>
+<p>Bench supply with current limit 0.5 A, <b>USB unplugged</b>, DevKit not connected until F4. Circuit: <a href="wiring-diagram.html#car">12 V wiring view</a>;
+what each part does: <a href="circuit-explainer.html#e-12v">explainer</a>.</p>
+<div class="tscroll"><table><tr><th>Done</th><th>Step</th><th>Setup</th><th>Measure</th><th>Expect</th></tr><tr id="step-F1"><td><input type="checkbox" class="ck" data-k="F1" aria-label="Done: F1"></td><td><b>F1</b></td><td>12.0 V in, no load</td><td>Buck VOUT</td><td>4.9-5.1 V</td></tr><tr id="step-F2"><td><input type="checkbox" class="ck" data-k="F2" aria-label="Done: F2"></td><td><b>F2</b></td><td>Reverse the supply (-12 V), current limit 0.1 A</td><td>Supply current; VOUT</td><td>~0 mA (D1 blocks); 0 V</td></tr><tr id="step-F3"><td><input type="checkbox" class="ck" data-k="F3" aria-label="Done: F3"></td><td><b>F3</b></td><td>26 V in for 60 s (jump-start test)</td><td>VOUT; D2 temperature by finger after power off</td><td>5 V; D2 cold (it must not conduct at 26 V)</td></tr><tr id="step-F4"><td><input type="checkbox" class="ck" data-k="F4" aria-label="Done: F4"></td><td><b>F4</b></td><td>Connect the DevKit + modules, sweep 6, 9, 12, 14.4, 16 V</td><td>VOUT; does the unit stay up</td><td>5 V from 9 V up; at 6 V VOUT may sag, a reset is acceptable</td></tr><tr id="step-F5"><td><input type="checkbox" class="ck" data-k="F5" aria-label="Done: F5"></td><td><b>F5</b></td><td>12.0 V in, unit running. Optional supply sense fitted</td><td>Across D1 (anode to cathode); GPIO7 node</td><td>D1 0.4-0.6 V: write it down. GPIO7 ≈ (12.0 − V_D1) × 10/110 ≈ 1.04-1.05 V</td></tr></table></div>
+
+<h2 id="incar">9. In-car checks</h2>
+<div class="tscroll"><table><tr><th>Done</th><th>Step</th><th>Measure</th><th>Expect</th></tr><tr id="step-C1"><td><input type="checkbox" class="ck" data-k="C1" aria-label="Done: C1"></td><td><b>C1</b></td><td>Fuse tap output to chassis, ignition OFF / ACC / ON / cranking</td><td>0 V / 12-13 V / 12-14.5 V / dips. <b>Must be 0 V with the key out</b> (otherwise wrong fuse: battery drain).</td></tr><tr id="step-C2"><td><input type="checkbox" class="ck" data-k="C2" aria-label="Done: C2"></td><td><b>C2</b></td><td>Engine running, unit on: meter between the unit GND and the battery negative post</td><td>Under 50 mV (bad ground bolt if more)</td></tr><tr id="step-C3"><td><input type="checkbox" class="ck" data-k="C3" aria-label="Done: C3"></td><td><b>C3</b></td><td>Engine running: meter at the fuse tap vs the firmware supply reading</td><td>Within ± 0.2 V after the D1 correction</td></tr><tr id="step-C4"><td><input type="checkbox" class="ck" data-k="C4" aria-label="Done: C4"></td><td><b>C4</b></td><td>Crank the engine with the unit on</td><td>It either stays up or reboots once and gets a fix again within ~5 s (hot start)</td></tr></table></div>
+
+<h2 id="dash">10. Using the dashboard</h2>
+<ol class="steps">
+<li>Power the unit (USB, or the ignition-switched 12 V feed). Wait for the GPS state on the TFT.</li>
+<li>On your phone or laptop, join the WiFi network <b><code>trip_tracker</code></b>. Password: the <code>AP_PASS</code> define in the sketch (the sim copy has a placeholder marked "change before flashing"; I do not repeat it here). The architecture asks for WPA2 and a non-default password.</li>
+<li>Open <a href="http://192.168.4.1">http://192.168.4.1</a> (the default ESP32 access-point address). It needs no internet and the phone may warn that the network has none.</li>
+<li>The page polls the unit once or twice a second: trip distance, time, speed, max g and the event list (brake, accel, corner, with flags <code>uncal</code>, <code>nogps</code>, <code>unconfirmed</code>).</li>
+<li>Do calibration, level and settings <b>parked</b>, from the dashboard. The TFT is glanceable only.</li>
+</ol>
+<div class="note">If the softAP fails to start, the firmware logs it and retries every 60 s. Sensing and logging carry on. The dashboard is not exercised in the Wokwi sim (see <a href="../../../../docs/adr/0015-trip-tracker-wokwi-standins.md">ADR 0015</a>).</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  /* ---- checklist ticks, keyed by step id ---- */
+  var KEY = 'trip_tracker-bringup-v1', saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+  var cks = Array.prototype.slice.call(document.querySelectorAll('input.ck'));
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} }
+  function paint() {
+    var n = 0;
+    cks.forEach(function (c) { var k = c.getAttribute('data-k'); c.checked = !!saved[k]; if (c.checked) n++; var tr = c.closest('tr'); if (tr) tr.classList.toggle('done', c.checked); });
+    $('progTxt').textContent = n + ' / ' + cks.length + ' checks';
+    $('progBar').style.width = (cks.length ? n / cks.length * 100 : 0) + '%';
+  }
+  cks.forEach(function (c) { c.addEventListener('change', function () { var k = c.getAttribute('data-k'); if (c.checked) saved[k] = true; else delete saved[k]; save(); paint(); }); });
+  $('resetTicks').addEventListener('click', function () { saved = {}; save(); paint(); });
+  paint();
+
+  /* ---- tumble calculator ---- */
+  function num(id) { var v = parseFloat($(id).value); return isNaN(v) ? null : v; }
+  function calc() {
+    var vs = num('tVs') || 3.3, mid = vs * 500;
+    ['X', 'Y', 'Z'].forEach(function (a) {
+      var u = num('t' + a + 'u'), d = num('t' + a + 'd'), z = $('t' + a + 'z'), g = $('t' + a + 'g'), v = $('t' + a + 'v');
+      if (u === null || d === null) { z.textContent = ''; g.textContent = ''; v.textContent = ''; return; }
+      var zero = (u + d) / 2, gain = (u - d) / 2, tol = a === 'Z' ? 300 : 150, probs = [];
+      if (gain < 270 || gain > 360) probs.push('gain outside 270-360');
+      if (Math.abs(zero - mid) > tol) probs.push('zero more than ' + tol + ' mV from Vs/2 (' + mid.toFixed(0) + ')');
+      z.textContent = zero.toFixed(1); g.textContent = gain.toFixed(1);
+      v.textContent = probs.length ? 'REJECT: ' + probs.join('; ') : 'OK';
+      v.className = probs.length ? 'st-bad' : 'st-ok';
+    });
+  }
+  ['tVs', 'tXu', 'tXd', 'tYu', 'tYd', 'tZu', 'tZd'].forEach(function (id) { $(id).addEventListener('input', calc); });
+  $('tEx').addEventListener('click', function () {
+    var ex = { tXu: 1985, tXd: 1318, tYu: 1990, tYd: 1322, tZu: 1992, tZd: 1315 };
+    $('tVs').value = '3.3'; for (var k in ex) $(k).value = ex[k]; calc();
+  });
+  calc();
+  /* ---- hash into a step: scroll once layout exists ---- */
+  window.addEventListener('hashchange', function () { var el = document.getElementById(location.hash.slice(1)); if (el && el.scrollIntoView) el.scrollIntoView(); });
+})();
+</script>
+</body>
+</html>

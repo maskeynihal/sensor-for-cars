@@ -1,0 +1,17 @@
+# GPS state machine: NO_DATA -> NO_FIX -> FIX -> STALE -> FIX -> NO_DATA.
+# fix=0 is set at t=0 so the first sentences carry no fix (NO_FIX, never fixed).
+name: 'trip_tracker gps states'
+version: 1
+author: 'maskeynihal'
+steps:
+  - set-control: { part-id: gps, name: fix, value: 0 }
+  - wait-serial: 'trip_tracker boot ok'
+  - wait-serial: 'gps NO_DATA -> NO_FIX'
+  - set-control: { part-id: gps, name: fix, value: 1 }
+  - wait-serial: 'gps NO_FIX -> FIX sats=8'
+  - set-control: { part-id: gps, name: fix, value: 0 }
+  - wait-serial: 'gps FIX -> STALE'
+  - set-control: { part-id: gps, name: fix, value: 1 }
+  - wait-serial: 'gps STALE -> FIX'
+  - set-control: { part-id: gps, name: silent, value: 1 }
+  - wait-serial: 'gps FIX -> NO_DATA'

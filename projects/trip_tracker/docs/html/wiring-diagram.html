@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>trip_tracker wiring: bench (USB) build and 12 V front end</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --fg-fb: #1b1f24; --mut-fb: #5b6470; --bd-fb: #c9ced6; --bg-fb: #ffffff;
+    --fg: var(--foreground, var(--fg-fb));
+    --mut: var(--muted-foreground, var(--mut-fb));
+    --bd: var(--border, var(--bd-fb));
+    --bg: var(--background, var(--bg-fb));
+    --cd: var(--card, rgba(127,127,127,.06));
+    --pri: var(--primary, #2563eb);
+    --hot: var(--destructive, #dc2626);
+    --warn: var(--warning, #d97706);
+    --ok: var(--success, #16a34a);
+    --rad: var(--radius, 10px);
+    --mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    --n-3v3: #f76b15; --n-5v: #e5484d; --n-gnd: #8b8d98; --n-tx: #14b8a6; --n-rx: #94a3b8;
+    --n-x: #8e4ec6; --n-y: #30a46c; --n-z: #a16207; --n-cs: #3e63dd; --n-rst: #d4a30a; --n-dc: #0891b2; --n-mosi: #7c9cf0; --n-sck: #e6c35c; --n-bl: #e93d82; --n-led: #f43f5e;
+    --n-v12: #dc2626; --n-vprot: #c026d3; --n-vdiv: #0891b2; --n-vsense: #3e63dd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg-fb: #e6e8eb; --mut-fb: #a3abb6; --bd-fb: #3a404a; --bg-fb: #15181d; }
+  }
+  * { box-sizing: border-box; }
+  body { font-family: var(--font-sans, system-ui, -apple-system, Segoe UI, sans-serif); color: var(--fg); background: var(--bg); margin: 0; line-height: 1.5; padding: 0 12px 40px; }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; margin: .4rem 0 .3rem; }
+  h2 { font-size: 1.12rem; margin: 1.6rem 0 .5rem; scroll-margin-top: 12px; }
+  h3 { font-size: .98rem; margin: .2rem 0 .3rem; }
+  p { margin: .35rem 0; }
+  a { color: var(--pri); }
+  .sub { color: var(--mut); font-size: .92rem; }
+  code, kbd { font-family: var(--mono); font-size: .86em; }
+  .topnav { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 10px 0; border-bottom: 1px solid var(--bd); margin-bottom: 8px; }
+  .topnav a { padding: 5px 11px; border-radius: 8px; border: 1px solid var(--bd); text-decoration: none; color: var(--fg); font-size: .88rem; }
+  .topnav a[aria-current="page"] { background: var(--pri); border-color: var(--pri); color: var(--primary-foreground, #fff); }
+  .topnav a:hover { border-color: var(--pri); }
+  .box { background: var(--cd); border: 1px solid var(--bd); border-radius: var(--rad); padding: 14px; margin: 10px 0; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .warn { border-left: 4px solid var(--hot); padding: 8px 12px; background: var(--cd); border-radius: 6px; margin: 8px 0; font-size: .92rem; }
+  .note { border-left: 4px solid var(--pri); padding: 8px 12px; background: var(--cd); border-radius: 6px; margin: 8px 0; font-size: .92rem; }
+  .assume { border-left: 4px solid var(--warn); padding: 8px 12px; background: var(--cd); border-radius: 6px; margin: 8px 0; font-size: .88rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 10px 0; }
+  button, select, textarea, input[type=number] { font: inherit; font-size: .88rem; padding: 6px 11px; border-radius: 8px; border: 1px solid var(--bd); background: transparent; color: var(--fg); }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--pri); }
+  button[aria-pressed="true"], button[aria-selected="true"] { background: var(--pri); border-color: var(--pri); color: var(--primary-foreground, #fff); }
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--ring, var(--pri)); outline-offset: 2px; }
+  label { font-size: .88rem; }
+  input[type=range] { width: 220px; max-width: 100%; vertical-align: middle; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  td, th { border-bottom: 1px solid var(--bd); padding: 5px 6px; text-align: left; vertical-align: top; }
+  th { color: var(--mut); font-weight: 600; }
+  .tscroll { overflow-x: auto; }
+  pre { font-family: var(--mono); font-size: .84rem; background: var(--cd); border: 1px solid var(--bd); border-radius: 8px; padding: 10px 12px; overflow-x: auto; margin: 6px 0; white-space: pre; }
+  .pill { display: inline-block; font-size: .75rem; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--bd); color: var(--mut); }
+  .st-ok { color: var(--ok); } .st-warn { color: var(--warn); } .st-bad { color: var(--hot); }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .hidden { display: none !important; }
+  .scrollx { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  svg { color: var(--fg); }
+  svg text { fill: var(--fg); font-family: inherit; }
+  @media (max-width: 600px) { body { padding: 0 8px 30px; } h1 { font-size: 1.2rem; } }
+  .tscroll table { min-width: 560px; }
+
+  svg .t { font-size: 13px; font-weight: 700; }
+  svg .s { font-size: 11px; fill: var(--mut); }
+  svg .m { font-family: var(--mono); font-size: 11px; }
+  svg .bad { fill: var(--hot); font-size: 11px; font-weight: 700; }
+  svg .w { fill: none; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+  svg .hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+  svg .blk { fill: none; stroke: var(--bd); stroke-width: 1.4; stroke-dasharray: 6 4; }
+  svg .body { fill: var(--bg); stroke: var(--fg); stroke-width: 1.6; }
+  svg .pp { fill: var(--bg); stroke: var(--fg); stroke-width: 1.6; }
+  svg .dash { stroke-dasharray: 5 4; }
+  svg .mod { cursor: pointer; }
+  svg .mod .hitr, svg .part .hitr { fill: transparent; stroke: transparent; stroke-width: 2; }
+  svg .mod:hover .hitr, svg .mod.hl .hitr, svg .part:hover .hitr, svg .part.hl .hitr { stroke: var(--pri); fill: rgba(37,99,235,.07); }
+  svg .part { cursor: pointer; }
+  svg .pin { cursor: pointer; }
+  svg.sel [data-net] { opacity: .18; transition: opacity .12s; }
+  svg.sel [data-net].hl { opacity: 1; }
+  svg [data-net].hl .w { stroke-width: 4.2; }
+  svg .unused { fill: none; stroke: var(--mut); }
+  .tabs { display: flex; gap: 6px; margin: 10px 0 6px; flex-wrap: wrap; }
+  .tabs button { font-weight: 600; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: start; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } #panel { position: static; } }
+  #panel { position: sticky; top: 8px; min-height: 180px; }
+  #panel h3 { color: var(--pri); font-size: 1.02rem; }
+  #panel dl { margin: 6px 0 0; display: grid; grid-template-columns: 82px 1fr; gap: 3px 8px; font-size: .86rem; }
+  #panel dt { color: var(--mut); }
+  #panel dd { margin: 0; }
+  #panel ul { margin: 2px 0 0; padding-left: 18px; }
+  #panel .wl { color: var(--hot); font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+  .chips button { font-size: .8rem; padding: 3px 9px; }
+  .chips .sw { vertical-align: -1px; }
+  tr[data-net] { cursor: pointer; }
+  tr[data-net].hl td { background: rgba(37,99,235,.16); }
+  tr.sec td { color: var(--mut); font-weight: 700; background: var(--cd); }
+  .svgbox { min-width: 780px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="topnav" aria-label="trip_tracker docs"><a href="index.html">Overview</a><a href="wiring-diagram.html" aria-current="page">Wiring diagram</a><a href="circuit-explainer.html">Circuit explainer</a><a href="build-guide.html">Build guide</a></nav>
+<h1>trip_tracker wiring</h1>
+<p class="sub">Board: ESP32-S3 DevKitC-1 N16R8. Pin numbers are GPIO numbers. Header positions follow the Espressif
+DevKitC-1 (J1 left, J3 right). <b>Clone boards can have a different order: always read the GPIO label printed next
+to the pin.</b> Source of truth: <code>../README.md</code> (keep in step with <code>emulator/wokwi/diagram.json</code>).
+Nothing here is verified on real hardware yet.</p>
+
+<div class="tabs" role="tablist" aria-label="Diagram view">
+  <button role="tab" id="tab-bench" aria-selected="true" aria-controls="view-bench">Stage 1: bench (USB)</button>
+  <button role="tab" id="tab-car" aria-selected="false" aria-controls="view-car">Stage 2: 12 V front end (car)</button>
+</div>
+<p class="sub">Hover or tap a wire, pin or part to light its whole net. Tap again to lock it. Tap the empty background or
+press <b>Clear</b> to release. Use the net buttons for keyboard or touch.</p>
+
+<div class="layout">
+<div>
+
+<section id="view-bench" role="tabpanel" aria-labelledby="tab-bench">
+  <div class="controls" role="group" aria-label="Show or hide groups">
+    <span class="sub">Show:</span>
+    <button class="gt" data-g="gps" aria-pressed="true">GPS</button>
+    <button class="gt" data-g="acc" aria-pressed="true">Accelerometer</button>
+    <button class="gt" data-g="tft" aria-pressed="true">TFT</button>
+    <button class="gt" data-g="led" aria-pressed="true">LED</button>
+    <button class="gt" data-g="power" aria-pressed="true">Power and GND</button>
+  </div>
+  <div class="box scrollx" style="padding:8px"><div class="svgbox"><svg id="svgB" viewBox="0 0 980 874" role="img" aria-label="Bench wiring schematic of the ESP32-S3 DevKitC-1 with NEO-6M GPS, GY-61 accelerometer, ILI9488 TFT and status LED"></svg></div></div>
+  <div class="chips" id="chipsB" aria-label="Nets, bench"></div>
+  <p class="sub">Wire colours are a suggestion: red = 5 V, orange = 3V3, black = GND. Dashed line inside the board = USB 5 V to
+  the 5V pin. Optional: 3 x 1 MΩ from GPIO4/5/6 to GND (broken-wire detection). Fit them <b>before</b> calibration.</p>
+  <div class="warn"><b>TFT: wire by the silkscreen, not by position.</b> Pin order varies and a reversed supply can kill the module.
+  Same module as hj60_coolant. MISO (SDO) is not connected. Check the module's LED pin before you wire it to GPIO13 (step B3): if it
+  has no backlight transistor it draws 60-100 mA, too much for a GPIO. Backlight and TFT load the DevKit 3V3 LDO: tight at
+  WiFi TX peaks (see the README power section).</div>
+</section>
+
+<section id="view-car" role="tabpanel" aria-labelledby="tab-car" class="hidden">
+  <div class="controls" role="group" aria-label="Show or hide groups">
+    <span class="sub">Show:</span>
+    <button class="gt" data-g="core" aria-pressed="true">Core power path</button>
+    <button class="gt" data-g="sense" aria-pressed="true">Optional supply sense</button>
+    <button class="gt" data-g="grounds" aria-pressed="true">Grounds</button>
+  </div>
+  <div class="warn"><b>USB and 12 V at the same time: DON'T.</b> Unplug the 12 V connector J1 before you plug in USB, until step B2
+  shows a diode between VBUS and the 5V pin. Without one the buck back-feeds the laptop's USB port.</div>
+  <div class="box scrollx" style="padding:8px"><div class="svgbox"><svg id="svgC" viewBox="0 0 1080 470" role="img" aria-label="12 V front end schematic: fuse, Schottky, TVS, bulk capacitors, buck converter, optional supply sense divider"></svg></div></div>
+  <div class="chips" id="chipsC" aria-label="Nets, car"></div>
+  <div class="note">The divider must tap the <b>same ignition-switched feed</b> as the buck. A constant feed with the ESP unpowered
+  would back-feed the chip through the GPIO's ESD diode. D2, C1 and C2 are shunts to GND (not in series with the supply).
+  Follows <a href="../../../../docs/adr/0009-hj60-12v-power-front-end.md">ADR 0009</a>.</div>
+</section>
+
+</div>
+<aside class="box" id="panel" aria-live="polite">
+  <div id="panelBody"></div>
+  <div class="controls"><button id="clear">Clear selection</button></div>
+</aside>
+</div>
+
+<div id="tbl-bench">
+<h2 id="pins">Pin table</h2>
+<p class="sub">ESP32-S3 pin rules: avoid strapping 0, 3, 45, 46; USB 19/20; flash/PSRAM 26-37; JTAG 39-42; UART0 43/44 (console).
+ADC1 is GPIO1-10 and works with WiFi. ADC2 does not. Click a row to light its net.</p>
+<div class="tscroll"><table id="pinTable">
+  <tr><th>Function</th><th>GPIO</th><th>Peripheral</th><th>Note</th></tr>
+  <tr data-net="gps_tx"><td>GPS TX → ESP RX</td><td><b>18</b></td><td>UART1 RX</td><td><code>Serial1.begin(9600, SERIAL_8N1, 18, 17)</code>. Pass the pins explicitly.</td></tr>
+  <tr data-net="gps_rx"><td>ESP TX → GPS RX</td><td><b>17</b></td><td>UART1 TX</td><td>Only to configure the GPS. It forgets its config without its backup cell: re-send at every boot.</td></tr>
+  <tr data-net="acc_x"><td>Accel X (car forward)</td><td><b>4</b></td><td>ADC1_CH3</td><td><code>analogReadMilliVolts</code>, 12 dB attenuation, range about 0-3100 mV</td></tr>
+  <tr data-net="acc_y"><td>Accel Y (car left)</td><td><b>5</b></td><td>ADC1_CH4</td><td></td></tr>
+  <tr data-net="acc_z"><td>Accel Z (car up)</td><td><b>6</b></td><td>ADC1_CH5</td><td></td></tr>
+  <tr data-net="vsense"><td>Supply sense (optional)</td><td><b>7</b></td><td>ADC1_CH6</td><td>100k/10k divider from V_PROT: 1 V at the pin = 11 V. Leave unconnected in stage 1.</td></tr>
+  <tr data-net="tft_rst"><td>TFT RESET</td><td><b>8</b></td><td>GPIO out</td><td>Same as hj60</td></tr>
+  <tr data-net="tft_dc"><td>TFT DC/RS</td><td><b>9</b></td><td>GPIO out</td><td>Same as hj60</td></tr>
+  <tr data-net="tft_cs"><td>TFT CS</td><td><b>10</b></td><td>FSPI CS</td><td>Same as hj60</td></tr>
+  <tr data-net="tft_mosi"><td>TFT MOSI / SDI</td><td><b>11</b></td><td>FSPI MOSI</td><td>FSPI default. Same as hj60</td></tr>
+  <tr data-net="tft_sck"><td>TFT SCK</td><td><b>12</b></td><td>FSPI SCK</td><td>FSPI default. Same as hj60</td></tr>
+  <tr data-net="tft_bl"><td>TFT LED (backlight)</td><td><b>13</b></td><td>GPIO out</td><td>hj60 uses 18, but 18 is the GPS RX here. GPIO13 is the S3 default FSPI MISO: the sketch calls <code>SPI.begin(12, -1, 11, -1)</code> to keep it a GPIO.</td></tr>
+  <tr><td>TFT MISO / SDO</td><td>not connected</td><td></td><td>Write-only bus: the firmware cannot detect the TFT.</td></tr>
+  <tr data-net="led"><td>Status LED (external)</td><td><b>21</b></td><td>GPIO out</td><td>Active HIGH, through 330 Ω to LED anode, cathode to GND</td></tr>
+  <tr><td>GPS PPS</td><td>not connected</td><td></td><td>Spare if needed later (suggest GPIO16)</td></tr>
+  <tr><td>Onboard RGB LED</td><td>not used</td><td></td><td>GPIO48 (board v1.0) or GPIO38 (v1.1)</td></tr>
+</table></div>
+<p class="sub">None of the used pins is a strapping, USB, JTAG, flash or PSRAM pin. No I2C bus is used. Spare pins: 1, 2, 14, 15, 16, 47 (and 38 or 48,
+whichever is not the RGB LED).</p>
+
+<h2 id="wires">Wiring table (stage 1, bench)</h2>
+<div class="tscroll"><table id="wireTable">
+  <tr><th>From</th><th>To</th><th>Wire</th><th>Notes</th></tr>
+  <tr data-net="v5"><td>DevKit <b>5V</b></td><td>GPS VCC</td><td>red</td><td>The breakout LDO makes 3.3 V. Gives the LDO headroom and keeps the GPS's 67 mA peak off the DevKit 3.3 V regulator. Do step B5 first.</td></tr>
+  <tr data-net="gnd"><td>DevKit GND</td><td>GPS GND</td><td>black</td><td></td></tr>
+  <tr data-net="gps_tx"><td>GPS TX</td><td>GPIO18</td><td>white</td><td>3.3 V logic. Check it is ≤3.4 V before you connect (B5).</td></tr>
+  <tr data-net="gps_rx"><td>GPIO17</td><td>GPS RX</td><td>grey</td><td></td></tr>
+  <tr data-net="v3v3"><td>DevKit <b>3V3</b></td><td>GY-61 VCC</td><td>orange</td><td>Not 5V. On 3V3 the X/Y/Z outputs can never exceed 3.3 V on any GY-61 variant.</td></tr>
+  <tr data-net="gnd"><td>DevKit GND</td><td>GY-61 GND</td><td>black</td><td>Same GND pin block as the ADC reference; keep this wire short</td></tr>
+  <tr data-net="acc_x"><td>GY-61 X</td><td>GPIO4</td><td>violet</td><td>Keep the module's 0.1 µF output caps (~50 Hz bandwidth, low-impedance source for the ADC).</td></tr>
+  <tr data-net="acc_y"><td>GY-61 Y</td><td>GPIO5</td><td>green</td><td></td></tr>
+  <tr data-net="acc_z"><td>GY-61 Z</td><td>GPIO6</td><td>brown</td><td></td></tr>
+  <tr><td>GY-61 ST</td><td>not connected</td><td></td><td>Self-test. Leave open (internal pull-down).</td></tr>
+  <tr data-net="v3v3"><td>DevKit <b>3V3</b></td><td>TFT VCC</td><td>orange</td><td>Same as hj60. Many modules accept 3.3-5 V on VCC and have their own regulator and a 3.3 V jumper: check yours (B3). The backlight loads the DevKit 3V3 LDO.</td></tr>
+  <tr data-net="gnd"><td>DevKit GND</td><td>TFT GND</td><td>black</td><td></td></tr>
+  <tr data-net="tft_cs"><td>GPIO10</td><td>TFT CS</td><td>blue</td><td></td></tr>
+  <tr data-net="tft_rst"><td>GPIO8</td><td>TFT RESET</td><td>yellow</td><td></td></tr>
+  <tr data-net="tft_dc"><td>GPIO9</td><td>TFT DC/RS</td><td>cyan</td><td></td></tr>
+  <tr data-net="tft_mosi"><td>GPIO11</td><td>TFT SDI (MOSI)</td><td>blue/white</td><td></td></tr>
+  <tr data-net="tft_sck"><td>GPIO12</td><td>TFT SCK</td><td>yellow/white</td><td></td></tr>
+  <tr data-net="tft_bl"><td>GPIO13</td><td>TFT LED</td><td>pink</td><td>Direct only if B3 shows under about 20 mA. Otherwise use a backlight switch (NPN or MOSFET), or tie LED to 3V3.</td></tr>
+  <tr><td>TFT SDO (MISO)</td><td>not connected</td><td></td><td></td></tr>
+  <tr data-net="led"><td>GPIO21</td><td>330 Ω → LED anode</td><td>any</td><td>LED cathode to GND</td></tr>
+  <tr><td>(optional) GPIO4 / 5 / 6</td><td>1 MΩ each to GND</td><td></td><td>Broken X/Y/Z wire then reads near 0 V and <code>FAULT_RAIL</code> trips reliably. Shifts gain/offset ~3%: the tumble absorbs it <b>only if fitted before calibration</b>.</td></tr>
+</table></div>
+</div>
+
+<div id="tbl-car" class="hidden">
+<h2 id="carparts">Front end parts</h2>
+<div class="tscroll"><table id="partTable">
+  <tr><th>Ref</th><th>Part</th><th>Job</th></tr>
+  <tr data-net="v12"><td>F1</td><td>1 A blade fuse in a fuse tap</td><td>Protects the wire. Normal draw about 0.15 A at 12 V, 0.3 A at a 6 V crank dip.</td></tr>
+  <tr data-net="v12"><td>D1</td><td>STPS2H100A (100 V, 2 A) or SS210</td><td>Reverse polarity and negative pulses. Drop about 0.4-0.6 V at 0.2 A.</td></tr>
+  <tr data-net="vprot"><td>D2</td><td>SMBJ28A TVS, 28 V standoff, 600 W</td><td>Clamps load dump to about 45 V (V_BR 31.1 V min, V_C 45.4 V). Under the buck's 50 V max.</td></tr>
+  <tr data-net="vprot"><td>C1</td><td>47-100 µF, 50 V, low-ESR, 105 °C</td><td>Input bulk after the TVS</td></tr>
+  <tr data-net="vprot"><td>C2</td><td>1 µF, 50 V, X7R</td><td>Input HF decoupling, at the buck input pins</td></tr>
+  <tr data-net="vprot"><td>U1</td><td>Pololu D36V28F5 (#3782)</td><td>5.3-50 V in, 5 V out, 3.2 A. Not MP1584 / LM2596 / "mini-360" (28-40 V max).</td></tr>
+  <tr data-net="vdiv"><td>R1 / R2</td><td>100 kΩ / 10 kΩ, 1%</td><td>Optional divider, ×11</td></tr>
+  <tr data-net="vsense"><td>R3 / C3 / D3</td><td>1 kΩ / 100 nF X7R / BAT54S</td><td>Series resistor, RC filter, clamp to 3V3 and GND on the GPIO7 side</td></tr>
+</table></div>
+<h2 id="carwires">Wiring table (stage 2 additions)</h2>
+<div class="tscroll"><table id="carWireTable">
+  <tr><th>From</th><th>To</th><th>Wire</th><th>Notes</th></tr>
+  <tr data-net="v12"><td>Ignition/ACC fuse (tap) → F1</td><td>D1 anode (via J1)</td><td>0.5 mm² (20 AWG) FLRY/TXL</td><td>Ignition-switched: parked draw is 0 mA. Must read 0 V with the key out (step C1).</td></tr>
+  <tr data-net="v5out"><td>Buck 5 V OUT</td><td>DevKit <b>5V</b> pin</td><td>red, 22 AWG</td><td><b>USB must be unplugged</b> whenever the buck feeds the 5V pin</td></tr>
+  <tr data-net="cgnd"><td>Buck GND</td><td>DevKit GND</td><td>black, 22 AWG</td><td>Ground: ring terminal on a cabin chassis bolt near the fuse box, paint removed (step C2)</td></tr>
+  <tr data-net="vdiv"><td>Divider node (R1/R2)</td><td>R3 1 kΩ → GPIO7</td><td>white/red</td><td>Optional. C3 and D3 at GPIO7</td></tr>
+</table></div>
+</div>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var NS = 'http://www.w3.org/2000/svg';
+
+  /* ---------- data ---------- */
+  var NETS = {
+    gnd:    { view: 'bench', name: 'GND (common)', color: '--n-gnd', signal: 'Ground', route: 'DevKit GND to GPS GND, GY-61 GND, TFT GND, LED cathode', level: '0 V', wire: 'black',
+              notes: ['Every module shares one ground.', 'Keep the GY-61 GND wire short (same GND pin block as the ADC reference).'] },
+    v3v3:   { view: 'bench', name: '3V3 rail', color: '--n-3v3', signal: '3.3 V supply', route: 'DevKit 3V3 to GY-61 VCC and TFT VCC', level: '3.3 V (3.25-3.35 V, step B1)', wire: 'orange',
+              warn: ['TFT: check the module (B3). Backlight plus ESP32 WiFi peaks make the DevKit 3V3 LDO tight (rating TBD).'],
+              notes: ['On 3V3 the GY-61 X/Y/Z outputs can never exceed 3.3 V on any variant.', 'TFT VCC is on 3V3 like hj60. The backlight takes 60-100 mA from this rail. If it is too tight, feed TFT VCC from 5V when the module has a regulator (check B3).', 'Some GY-61 boards regulate to 3.0 V. Measure Vs in step B4.'] },
+    v5:     { view: 'bench', name: '5V rail', color: '--n-5v', signal: '5 V supply', route: 'USB 5 V / DevKit 5V pin to GPS VCC', level: '5 V (4.6-5.2 V, step B1)', wire: 'red',
+              warn: ['Stage 2: USB must be unplugged whenever the buck feeds the 5V pin.'],
+              notes: ['The GPS breakout LDO makes 3.3 V. 5 V gives it headroom and keeps the GPS 67 mA peak off the DevKit 3.3 V regulator.', 'Do step B5 first (power-only check of the GPS).'] },
+    gps_tx: { view: 'bench', name: 'GPS TX to GPIO18', color: '--n-tx', signal: 'NMEA from GPS, 9600 8N1', route: 'GPS TX to GPIO18 (UART1 RX)', level: '3.3 V logic. Check it is 3.4 V or less before you connect (B5).', wire: 'white',
+              warn: ['Never connect more than 3.6 V to GPIO18.'],
+              notes: ['Default 1 Hz NMEA.', '<code>Serial1.begin(9600, SERIAL_8N1, 18, 17)</code>: pass the pins explicitly.'] },
+    gps_rx: { view: 'bench', name: 'GPIO17 to GPS RX', color: '--n-rx', signal: 'Config to GPS', route: 'GPIO17 (UART1 TX) to GPS RX', level: '3.3 V logic', wire: 'grey',
+              notes: ['Only needed to configure the GPS (rate, UBX).', 'The GPS forgets its config without its backup cell. Re-send it at every boot.'] },
+    acc_x:  { view: 'bench', name: 'Accel X to GPIO4', color: '--n-x', signal: 'Analog, car forward axis', route: 'GY-61 X to GPIO4 (ADC1_CH3)', level: 'About 0-3100 mV range. 0 g is about Vs/2.', wire: 'violet',
+              notes: ['<code>analogReadMilliVolts</code>, 12 dB attenuation.', 'Keep the module 0.1 µF output caps: about 50 Hz bandwidth, and a low-impedance source for the ADC (ADXL335 output is about 32 kΩ).'] },
+    acc_y:  { view: 'bench', name: 'Accel Y to GPIO5', color: '--n-y', signal: 'Analog, car left axis', route: 'GY-61 Y to GPIO5 (ADC1_CH4)', level: 'About 0-3100 mV range. 0 g is about Vs/2.', wire: 'green',
+              notes: ['If the silkscreen differs from the ADXL335 datasheet frame, the sign check (calibration part 2, step 5) catches it.'] },
+    acc_z:  { view: 'bench', name: 'Accel Z to GPIO6', color: '--n-z', signal: 'Analog, car up axis', route: 'GY-61 Z to GPIO6 (ADC1_CH5)', level: 'Flat: about Vs/2 + 0.3 V (+1 g)', wire: 'brown', notes: ['At rest Z is about +1 g.'] },
+    tft_cs:   { view: 'bench', name: 'GPIO10 to TFT CS', color: '--n-cs', signal: 'SPI chip select', route: 'GPIO10 (FSPI CS) to TFT CS', level: '3.3 V logic', wire: 'blue',
+              notes: ['Same pin as hj60_coolant.'] },
+    tft_rst:  { view: 'bench', name: 'GPIO8 to TFT RESET', color: '--n-rst', signal: 'TFT reset', route: 'GPIO8 to TFT RESET', level: '3.3 V logic', wire: 'yellow',
+              notes: ['Same pin as hj60_coolant.', 'White or black screen after boot: check RESET first (step B3b).'] },
+    tft_dc:   { view: 'bench', name: 'GPIO9 to TFT DC/RS', color: '--n-dc', signal: 'Data / command select', route: 'GPIO9 to TFT DC/RS', level: '3.3 V logic', wire: 'cyan',
+              notes: ['Same pin as hj60_coolant.'] },
+    tft_mosi: { view: 'bench', name: 'GPIO11 to TFT SDI (MOSI)', color: '--n-mosi', signal: 'SPI data to the TFT', route: 'GPIO11 (FSPI MOSI) to TFT SDI', level: '3.3 V logic', wire: 'blue/white',
+              notes: ['FSPI default pin. The bus is write-only: the TFT SDO (MISO) pin is not connected.', 'Keep the SPI wires short (about 20 cm or less) or lower the SPI clock.'] },
+    tft_sck:  { view: 'bench', name: 'GPIO12 to TFT SCK', color: '--n-sck', signal: 'SPI clock', route: 'GPIO12 (FSPI SCK) to TFT SCK', level: '3.3 V logic', wire: 'yellow/white',
+              notes: ['FSPI default pin.'] },
+    tft_bl:   { view: 'bench', name: 'GPIO13 to TFT LED (backlight)', color: '--n-bl', signal: 'Backlight control, active HIGH', route: 'GPIO13 to TFT LED pin', level: '3.3 V logic. Backlight 60-100 mA.', wire: 'pink',
+              warn: ['If the module has no backlight transistor, do not drive the pin from GPIO13 (step B3).'],
+              notes: ['hj60 uses GPIO18 for this. Here 18 is the GPS RX, so the backlight is on GPIO13.', 'GPIO13 is the default FSPI MISO. The sketch passes MISO = -1 so the pin stays a GPIO.', 'No transistor on the module: add an NPN or MOSFET switch, or tie LED to 3V3 (always on).'] },
+    led:    { view: 'bench', name: 'GPIO21 to status LED', color: '--n-led', signal: 'Status LED, active HIGH', route: 'GPIO21 to 330 Ω to LED anode; cathode to GND', level: 'About 4 mA. 1.2-1.4 V across the resistor (B6).', wire: 'any',
+              notes: ['Red or amber (Vf about 2 V). Green/blue/white give only about 1 mA at 3.3 V.', 'External LED: the onboard RGB moved between board revisions (GPIO48 on v1.0, GPIO38 on v1.1).'] },
+    v12:    { view: 'car', name: 'V_BAT_SW: switched 12 V', color: '--n-v12', signal: 'Fused, ignition-switched car feed', route: 'Fuse tap, F1 1 A, J1, D1 anode', level: '0 V key out; 12-13 V ACC; 12-14.5 V ON; dips on crank', wire: '0.5 mm² (20 AWG) FLRY/TXL',
+              warn: ['Must read 0 V with the key out (step C1), otherwise it is the wrong fuse and drains the battery.'],
+              notes: ['Ignition-switched or ACC: parked draw is 0 mA.', 'F1 sits in the tap, as close to the fuse box as possible.'] },
+    vprot:  { view: 'car', name: 'V_PROT (after D1)', color: '--n-vprot', signal: 'Protected input rail', route: 'D1 cathode to D2, C1, C2, U1 VIN and R1', level: 'Car voltage minus 0.4-0.6 V. TVS clamps spikes.', wire: '20 AWG',
+              notes: ['D2, C1 and C2 are shunts to GND.', 'Measure the D1 drop in step F5 and write it down.'] },
+    v5out:  { view: 'car', name: 'U1 5 V out to DevKit 5V', color: '--n-5v', signal: '5 V to the DevKit', route: 'U1 VOUT to DevKit 5V pin', level: '4.9-5.1 V (step F1)', wire: 'red, 22 AWG',
+              warn: ['USB must be unplugged whenever the buck feeds the 5V pin.', 'Into the 5V pin only: never 3V3, never 12 V.'],
+              notes: ['At a 6 V crank the buck drops out to about 4.5-5 V. The DevKit LDO holds 3.3 V down to about 3.7 V on 5V.'] },
+    cgnd:   { view: 'car', name: 'Chassis ground', color: '--n-gnd', signal: 'Ground', route: 'Ring terminal on a cabin chassis bolt to U1 GND, divider, DevKit GND', level: '0 V; under 50 mV to the battery negative (step C2)', wire: 'black',
+              notes: ['Remove the paint under the ring terminal.', 'This unit has no ADC taps on car signals, so ground offset only matters for the supply-sense reading.'] },
+    vdiv:   { view: 'car', name: 'Divider node (R1/R2)', color: '--n-vdiv', signal: 'V_PROT × 10/110', route: 'R1 100 kΩ to R2 10 kΩ node to R3', level: '6 V → 0.55 V; 12 V → 1.09 V; 14.4 V → 1.31 V; 16 V → 1.45 V; 26 V → 2.36 V', wire: 'white/red',
+              notes: ['Divider current: 12 V / 110 kΩ is about 0.11 mA, only while the ignition is on.'] },
+    vsense: { view: 'car', name: 'GPIO7 supply sense', color: '--n-vsense', signal: 'Analog, optional', route: 'R3 1 kΩ to GPIO7 (ADC1_CH6); C3 100 nF and D3 BAT54S at the pin', level: 'About 1 V at the pin = 11 V at V_PROT. D3 clamps to about 3.6 V.', wire: 'white/red',
+              warn: ['Tap the same ignition-switched feed as the buck. A constant feed with the ESP unpowered would back-feed the chip through the GPIO ESD diode.'],
+              notes: ['At the 45 V TVS clamp the node would be 4.1 V. R3 plus D3 clamp GPIO7.', 'Reads V_PROT: add the measured D1 drop in firmware, or calibrate against a meter (step C3).', 'Optional. Leave unconnected in stage 1.'] }
+  };
+  var PARTS = {
+    esp:   { name: 'ESP32-S3 DevKitC-1 N16R8', text: 'Module ESP32-S3-WROOM-1-N16R8, rated -40 to 65 °C (octal PSRAM variant). GPIO26-37 are flash/PSRAM: not used. Power through the UART USB port (/dev/cu.usbserial-*), which is also the console.' },
+    gps:   { name: 'GPS: GY-NEO6MV2 (u-blox NEO-6M)', text: 'Ceramic patch on u.FL, backup cell, onboard 3.3 V LDO. 3-5 V in, 3.3 V logic, 9600 8N1 NMEA, 1 Hz default. Patch faces the sky.' },
+    acc:   { name: 'GY-61 (ADXL335)', text: '+/-3 g analog, onboard LDO (often XC6206 "662K"). Some boards regulate to 3.0 V. ST (self-test) is left open.' },
+    tft:   { name: 'ILI9488 3.5" SPI TFT', text: '480x320, 3.3 V logic, write-only (SDO / MISO not connected). Same module as hj60_coolant. Pin order varies: wire by the silkscreen. TFT presence cannot be detected by the firmware. Backlight 60-100 mA. Operating temperature: TBD.' },
+    ledp:  { name: 'Status LED + 330 Ω', text: 'Red or amber, 3 or 5 mm. Heartbeat and fault blink. Sits in the enclosure front panel.' },
+    usb:   { name: 'USB (UART port)', text: 'Power and serial console on the bench. About 220-340 mA average, about 700 mA peak. A 1 A or larger charger is safer than a laptop port.', net: 'v5' },
+    fusebox:{ name: 'Fuse box', text: 'Cabin fuse box. Pick a fuse that is live in ACC and ON (the 12 V socket fuse is often a good choice). Check with a meter (step C1).', net: 'v12' },
+    j1:    { name: 'J1: 12 V locking connector', text: '2-pin locking connector (e.g. Molex Micro-Fit 3.0 or JST-VH). Strain-relieved at the enclosure. Unplug it before you plug in USB.', net: 'v12' },
+    f1:    { name: 'F1: 1 A blade fuse (fuse tap)', text: 'Match the car\'s fuse type (ATO / Mini / Low-profile mini / Micro2). Normal draw about 0.15 A at 12 V.', net: 'v12' },
+    d1:    { name: 'D1: STPS2H100A (or SS210)', text: 'Series Schottky, 100 V, 1 A or more. Blocks reverse battery (-14 V): nothing conducts and the fuse does not blow. Also blocks negative ISO 7637 pulse 1 (-75/-100 V). Drop about 0.4-0.6 V at 0.2 A: measure it in step F5.', net: 'v12' },
+    d2:    { name: 'D2: SMBJ28A TVS (600 W)', text: 'Unidirectional, 28 V standoff, K to V_PROT. A 24-26 V jump start does not make it conduct. Clamps load dump (Test B, 35 V clamped) and pulse 3b to about 45 V (V_BR 31.1 V min, V_C 45.4 V at Ipp), under the buck 50 V max. A car without a centrally clamped alternator (Test A, 79-101 V) needs SM8S28A.', net: 'vprot' },
+    c1:    { name: 'C1: 47-100 µF, 50 V', text: 'Low-ESR electrolytic, 105 °C (e.g. Panasonic EEU-FR1H470). Input bulk after the TVS.', net: 'vprot' },
+    c2:    { name: 'C2: 1 µF, 50 V X7R', text: 'Input HF decoupling, at the buck input pins.', net: 'vprot' },
+    u1:    { name: 'U1: Pololu D36V28F5 (#3782)', text: '5.3-50 V in (plus about 0.5-1 V dropout at load), 5 V out, 3.2 A, 3 mA or less no-load, reverse protected to 40 V. Do not use MP1584 / LM2596 / "mini-360" (28-40 V max input).', net: 'v5out' },
+    r1:    { name: 'R1: 100 kΩ 1%', text: 'Top of the divider, from V_PROT (after D1).', net: 'vdiv' },
+    r2:    { name: 'R2: 10 kΩ 1%', text: 'Bottom of the divider, to GND.', net: 'vdiv' },
+    r3:    { name: 'R3: 1 kΩ', text: 'Series between the divider node and GPIO7.', net: 'vsense' },
+    c3:    { name: 'C3: 100 nF X7R', text: 'GPIO7 node to GND. RC filter and low source impedance for the ADC.', net: 'vsense' },
+    d3:    { name: 'D3: BAT54S (SOT-23)', text: 'Clamp on the GPIO7 side: to 3V3 and GND.', net: 'vsense' },
+    gpio7: { name: 'GPIO7 (ADC1_CH6)', text: 'Optional supply sense input. Not wired on the bench.', net: 'vsense' },
+    dk5v:  { name: 'DevKit 5V pin', text: 'Fed by U1 in the car. Never feed 12 V into any DevKit pin.', net: 'v5out' },
+    dkgnd: { name: 'DevKit GND', text: 'Joined to the chassis ground bolt.', net: 'cgnd' },
+    chassis:{ name: 'Chassis ground bolt (cabin)', text: 'Ring terminal M6, paint removed, near the fuse box. Check step C2: under 50 mV to the battery negative post with the engine running.', net: 'cgnd' }
+  };
+
+  /* ---------- svg helpers ---------- */
+  function mk(parent, tag, attrs, text) {
+    var e = document.createElementNS(NS, tag), k;
+    for (k in attrs) { if (attrs.hasOwnProperty(k)) e.setAttribute(k, attrs[k]); }
+    if (text !== undefined) e.textContent = text;
+    parent.appendChild(e);
+    return e;
+  }
+  function pts(a) { return a.map(function (p) { return p.join(','); }).join(' '); }
+  function Draw(svg) {
+    var d = {};
+    d.svg = svg;
+    d.W = function (net, a, groups, dashed) {
+      var g = mk(svg, 'g', { 'data-id': net, 'data-net': net, 'data-group': groups || '' });
+      mk(g, 'polyline', { points: pts(a), 'class': 'w' + (dashed ? ' dash' : ''), style: 'stroke:var(' + NETS[net].color + ')' });
+      mk(g, 'polyline', { points: pts(a), 'class': 'hit' });
+      return g;
+    };
+    d.PD = function (net, x, y, groups) {
+      var g = mk(svg, 'g', { 'data-id': net, 'data-net': net, 'data-group': groups || '', 'class': 'pin' });
+      mk(g, 'circle', { cx: x, cy: y, r: 5, fill: 'var(' + NETS[net].color + ')', stroke: 'currentColor' });
+      mk(g, 'circle', { cx: x, cy: y, r: 11, fill: 'transparent' });
+      return g;
+    };
+    d.UP = function (x, y) { mk(svg, 'circle', { cx: x, cy: y, r: 4, 'class': 'unused' }); };
+    d.T = function (x, y, s, cls, anchor, groups) {
+      var a = { x: x, y: y, 'class': cls || '', 'text-anchor': anchor || 'start' };
+      if (groups) a['data-group'] = groups;
+      return mk(svg, 'text', a, s);
+    };
+    d.block = function (x, y, w, h, title) { mk(svg, 'rect', { x: x, y: y, width: w, height: h, rx: 10, 'class': 'blk' }); if (title) d.T(x + 10, y + 18, title, 't'); };
+    d.gnd = function (net, x, y, groups) {
+      var g = mk(svg, 'g', { 'data-id': net, 'data-net': net, 'data-group': groups || '', 'class': 'pin' });
+      var st = 'stroke:var(' + NETS[net].color + ');stroke-width:2';
+      mk(g, 'line', { x1: x - 10, y1: y, x2: x + 10, y2: y, style: st });
+      mk(g, 'line', { x1: x - 6, y1: y + 5, x2: x + 6, y2: y + 5, style: st });
+      mk(g, 'line', { x1: x - 2, y1: y + 10, x2: x + 2, y2: y + 10, style: st });
+      mk(g, 'rect', { x: x - 12, y: y - 4, width: 24, height: 18, fill: 'transparent' });
+      return g;
+    };
+    d.dot = function (net, x, y, groups) {
+      var g = mk(svg, 'g', { 'data-net': net, 'data-id': net, 'data-group': groups || '' });
+      mk(g, 'circle', { cx: x, cy: y, r: 3.2, fill: 'var(' + NETS[net].color + ')' });
+    };
+    d.part = function (id, x, y, w, h, groups, label) {
+      var g = mk(svg, 'g', { 'data-id': id, 'data-group': groups || '', 'class': 'part', tabindex: 0, role: 'button', 'aria-label': (PARTS[id] ? PARTS[id].name : id) });
+      mk(g, 'rect', { x: x, y: y, width: w, height: h, rx: 6, 'class': 'hitr' });
+      return g;
+    };
+    return d;
+  }
+
+  /* ---------- bench diagram ---------- */
+  var dB = Draw(document.getElementById('svgB'));
+  (function () {
+    var S = dB.svg;
+    var HY = 90, HS = 24;
+    var J1 = ['3V3', '3V3', 'RST', '4', '5', '6', '7', '15', '16', '17', '18', '8', '3', '46', '9', '10', '11', '12', '13', '14', '5V', 'GND'];
+    var J3 = ['GND', 'TX', 'RX', '1', '2', '42', '41', '40', '39', '38', '37', '36', '35', '0', '45', '48', '47', '21', '20', '19', 'GND', 'GND'];
+    var BX = 470, BW = 180;
+    // board
+    var board = mk(S, 'g', { 'data-id': 'esp', 'class': 'mod', tabindex: 0, role: 'button', 'aria-label': 'ESP32-S3 DevKitC-1' });
+    mk(board, 'rect', { x: BX, y: 60, width: BW, height: 580, rx: 8, 'class': 'body', fill: 'var(--bg)' });
+    mk(board, 'rect', { x: BX, y: 60, width: BW, height: 580, rx: 8, 'class': 'hitr' });
+    dB.T(BX + BW / 2, 79, 'DevKitC-1 N16R8', 't', 'middle');
+    mk(S, 'rect', { x: BX + 60, y: 640, width: 60, height: 14, rx: 2, 'class': 'body' });
+    dB.T(BX + BW / 2, 628, 'USB-C "UART" port at the bottom', 's', 'middle');
+    dB.T(BX + 6, 54, 'J1 (left)', 's');
+    dB.T(BX + BW - 6, 54, 'J3 (right)', 's', 'end');
+
+    var used = {
+      L: { 0: ['v3v3', ''], 1: ['v3v3', ''], 3: ['acc_x', 'X'], 4: ['acc_y', 'Y'], 5: ['acc_z', 'Z'],
+           9: ['gps_rx', 'UART1 TX'], 10: ['gps_tx', 'UART1 RX'], 11: ['tft_rst', 'RST'], 14: ['tft_dc', 'DC'], 15: ['tft_cs', 'CS'],
+           16: ['tft_mosi', 'SDI'], 17: ['tft_sck', 'SCK'], 18: ['tft_bl', 'BL'], 20: ['v5', ''], 21: ['gnd', ''] },
+      R: { 0: ['gnd', ''], 17: ['led', 'LED'], 20: ['gnd', ''], 21: ['gnd', 'GND'] }
+    };
+    var grpOf = { v3v3: 'power', v5: 'power', gnd: 'power', gps_tx: 'gps', gps_rx: 'gps', acc_x: 'acc', acc_y: 'acc', acc_z: 'acc', tft_cs: 'tft', tft_rst: 'tft', tft_dc: 'tft', tft_mosi: 'tft', tft_sck: 'tft', tft_bl: 'tft', led: 'led' };
+    function pinLabel(p) { return /^\d+$/.test(p) ? 'GPIO' + p : p; }
+    J1.forEach(function (p, i) {
+      var y = HY + i * HS, u = used.L[i];
+      if (u) dB.PD(u[0], BX, y, ''); else dB.UP(BX, y);
+      dB.T(BX + 9, y + 4, pinLabel(p), 'm');
+      if (u && u[1]) dB.T(BX + 64, y + 4, u[1], 's');
+    });
+    // GPIO7 optional note
+    dB.T(BX + 64, HY + 6 * HS + 4, 'VSENSE opt', 's');
+    J3.forEach(function (p, i) {
+      var y = HY + i * HS, u = used.R[i];
+      if (u) dB.PD(u[0], BX + BW, y, ''); else dB.UP(BX + BW, y);
+      dB.T(BX + BW - 9, y + 4, pinLabel(p), 'm', 'end');
+      if (u && u[1] && u[0] !== 'gnd') dB.T(BX + BW - 64, y + 4, u[1], 's', 'end');
+    });
+
+    // GY-61
+    var gy = dB.part('acc', 40, 100, 190, 162, 'acc');
+    dB.T(40, 94, 'GY-61 accelerometer (ADXL335)', 't', 'start', 'acc');
+    mk(S, 'rect', { x: 40, y: 100, width: 190, height: 162, rx: 6, 'class': 'body', 'data-group': 'acc' });
+    gy.parentNode.appendChild(gy);
+    function mpin(net, side, x, y, label, groups) {
+      var gx = side === 'R' ? 230 : 40;
+      dB.PD(net, gx, y, groups);
+      dB.T(side === 'R' ? gx - 10 : gx + 10, y + 4, label, 'm', side === 'R' ? 'end' : 'start', groups);
+    }
+    mpin('v3v3', 'R', 230, 114, 'VCC', 'acc');
+    mpin('gnd', 'L', 40, 138, 'GND', 'acc power');
+    mpin('acc_x', 'R', 230, 162, 'X', 'acc');
+    mpin('acc_y', 'R', 230, 186, 'Y', 'acc');
+    mpin('acc_z', 'R', 230, 210, 'Z', 'acc');
+    dB.UP(230, 244); dB.T(220, 248, 'ST (not connected)', 'm', 'end', 'acc');
+    dB.T(50, 200, 'component side up', 's', 'start', 'acc'); dB.T(50, 214, 'X arrow = car forward', 's', 'start', 'acc');
+
+    // GPS
+    var gp = dB.part('gps', 40, 290, 190, 118, 'gps');
+    dB.T(40, 284, 'GPS GY-NEO6MV2 (NEO-6M)', 't', 'start', 'gps');
+    mk(S, 'rect', { x: 40, y: 290, width: 190, height: 118, rx: 6, 'class': 'body', 'data-group': 'gps' });
+    gp.parentNode.appendChild(gp);
+    mpin('gps_rx', 'R', 230, 306, 'RX', 'gps');
+    mpin('gps_tx', 'R', 230, 330, 'TX', 'gps');
+    mpin('v5', 'R', 230, 366, 'VCC 5V', 'gps');
+    dB.UP(230, 390); dB.T(220, 394, 'PPS (not connected)', 'm', 'end', 'gps');
+    mpin('gnd', 'L', 40, 348, 'GND', 'gps power');
+
+    // TFT (9 pins, 24 px apart; right side = signals, left side = GND). Below the GND lane (y 594) so the lane does not cross it.
+    var tf = dB.part('tft', 40, 636, 190, 222, 'tft');
+    dB.T(40, 628, 'TFT ILI9488 3.5" SPI (480x320)', 't', 'start', 'tft');
+    mk(S, 'rect', { x: 40, y: 636, width: 190, height: 222, rx: 6, 'class': 'body', 'data-group': 'tft' });
+    tf.parentNode.appendChild(tf);
+    mpin('tft_cs', 'R', 230, 656, 'CS', 'tft');
+    mpin('tft_rst', 'R', 230, 680, 'RESET', 'tft');
+    mpin('tft_dc', 'R', 230, 704, 'DC/RS', 'tft');
+    mpin('tft_mosi', 'R', 230, 728, 'SDI (MOSI)', 'tft');
+    mpin('tft_sck', 'R', 230, 752, 'SCK', 'tft');
+    mpin('tft_bl', 'R', 230, 776, 'LED', 'tft');
+    mpin('v3v3', 'R', 230, 800, 'VCC 3V3', 'tft power');
+    dB.UP(230, 824); dB.T(220, 828, 'SDO/MISO (not connected)', 'm', 'end', 'tft');
+    mpin('gnd', 'L', 40, 680, 'GND', 'tft power');
+    dB.T(135, 848, 'check pin order on the silkscreen', 's', 'middle', 'tft');
+
+    // wires (drawn after bodies so they sit on top)
+    dB.W('v3v3', [[230, 114], [BX, HY + 1 * HS]], 'acc power');
+    dB.W('acc_x', [[230, 162], [BX, HY + 3 * HS]], 'acc');
+    dB.W('acc_y', [[230, 186], [BX, HY + 4 * HS]], 'acc');
+    dB.W('acc_z', [[230, 210], [BX, HY + 5 * HS]], 'acc');
+    dB.W('gps_rx', [[230, 306], [BX, HY + 9 * HS]], 'gps');
+    dB.W('gps_tx', [[230, 330], [BX, HY + 10 * HS]], 'gps');
+    dB.W('v5', [[230, 366], [435, 366], [435, 570], [BX, HY + 20 * HS]], 'gps power');
+    dB.W('tft_cs', [[230, 656], [305, 656], [305, 450], [BX, HY + 15 * HS]], 'tft');
+    dB.W('tft_rst', [[230, 680], [325, 680], [325, 354], [BX, HY + 11 * HS]], 'tft');
+    dB.W('tft_dc', [[230, 704], [345, 704], [345, 426], [BX, HY + 14 * HS]], 'tft');
+    dB.W('tft_mosi', [[230, 728], [365, 728], [365, 474], [BX, HY + 16 * HS]], 'tft');
+    dB.W('tft_sck', [[230, 752], [385, 752], [385, 498], [BX, HY + 17 * HS]], 'tft');
+    dB.W('tft_bl', [[230, 776], [405, 776], [405, 522], [BX, HY + 18 * HS]], 'tft');
+    dB.W('v3v3', [[230, 800], [285, 800], [285, 90], [BX, HY]], 'tft power');
+    var gy594 = HY + 21 * HS;
+    dB.W('gnd', [[40, 138], [24, 138], [24, gy594], [BX, gy594]], 'acc power');
+    dB.W('gnd', [[40, 348], [24, 348], [24, gy594], [BX, gy594]], 'gps power');
+    dB.W('gnd', [[40, 680], [24, 680], [24, gy594], [BX, gy594]], 'tft power');
+
+    // USB
+    var usb = dB.part('usb', 480, 668, 160, 44, 'power');
+    mk(S, 'rect', { x: 500, y: 668, width: 120, height: 44, rx: 6, 'class': 'body', 'data-group': 'power' });
+    usb.parentNode.appendChild(usb);
+    dB.T(560, 686, 'USB cable', 't', 'middle', 'power');
+    dB.T(560, 702, 'to laptop or USB charger', 's', 'middle', 'power');
+    dB.W('v5', [[560, 668], [560, 654]], 'power');
+    dB.W('v5', [[560, 640], [560, HY + 20 * HS], [BX + 38, HY + 20 * HS]], 'power', true);
+
+    // LED branch on the right header
+    var ry = HY + 17 * HS, ry2 = HY + 21 * HS;
+    dB.W('led', [[BX + BW, ry], [700, ry]], 'led');
+    mk(S, 'rect', { x: 700, y: ry - 7, width: 56, height: 14, 'class': 'body', 'data-group': 'led' });
+    dB.T(728, ry - 12, '330 Ω', 's', 'middle', 'led');
+    dB.W('led', [[756, ry], [840, ry], [840, ry + 20]], 'led');
+    var ledp = dB.part('ledp', 790, ry + 14, 120, 50, 'led');
+    mk(S, 'polygon', { points: (830) + ',' + (ry + 20) + ' ' + 850 + ',' + (ry + 20) + ' ' + 840 + ',' + (ry + 40), 'class': 'body', 'data-group': 'led' });
+    mk(S, 'line', { x1: 830, y1: ry + 42, x2: 850, y2: ry + 42, stroke: 'currentColor', 'stroke-width': 2, 'data-group': 'led' });
+    ledp.parentNode.appendChild(ledp);
+    dB.T(862, ry + 34, 'LED red/amber', 's', 'start', 'led');
+    dB.T(862, ry + 48, 'anode up', 's', 'start', 'led');
+    dB.W('gnd', [[840, ry + 42], [840, ry2], [BX + BW, ry2]], 'led power');
+
+    // notes block on right
+    dB.block(690, 90, 270, 250, 'Notes');
+    var notes = ['No breadboard or loose Dupont wires in the car:', 'perfboard, locking connectors.', '',
+      'Do the bring-up steps in order (see build guide).', 'Power-check each module before you connect', 'its signal wires: B3, B4, B5.', 'TFT: no I2C. MISO not connected.', '',
+      'GPIO7 = optional VSENSE (stage 2 only).', 'GPS PPS: not connected (spare GPIO16).', 'Onboard RGB (GPIO48 or 38): not used.', '',
+      'Optional 3 x 1 MΩ, GPIO4/5/6 to GND.'];
+    notes.forEach(function (s, i) { dB.T(702, 118 + i * 17, s, 's'); });
+  })();
+
+  /* ---------- car diagram ---------- */
+  var dC = Draw(document.getElementById('svgC'));
+  (function () {
+    var S = dC.svg, Y = 140;
+    function body(x, y, w, h, groups) { return mk(S, 'rect', { x: x, y: y, width: w, height: h, 'class': 'body', 'data-group': groups }); }
+    dC.T(20, 30, 'USB must be unplugged whenever U1 feeds the DevKit 5V pin.', 'bad', 'start', 'core');
+    dC.T(20, 48, 'Never connect 12 V to 3V3 or any GPIO. Feed: fused, ignition-switched only.', 'bad', 'start', 'core');
+
+    // fuse box
+    var fb = dC.part('fusebox', 20, 100, 110, 80, 'core');
+    body(20, 110, 110, 60, 'core');
+    dC.T(75, 136, 'Fuse box', 't', 'middle', 'core');
+    dC.T(75, 152, 'ACC / IGN fuse', 's', 'middle', 'core');
+    fb.parentNode.appendChild(fb);
+    // wires
+    dC.W('v12', [[130, Y], [330, Y]], 'core');
+    dC.W('vprot', [[352, Y], [620, Y]], 'core');
+    // J1
+    var j1 = dC.part('j1', 140, 120, 40, 40, 'core');
+    body(150, 132, 16, 16, 'core'); dC.T(158, 124, 'J1', 's', 'middle', 'core');
+    j1.parentNode.appendChild(j1);
+    // F1
+    var f1 = dC.part('f1', 186, 110, 70, 50, 'core');
+    body(190, 130, 60, 20, 'core');
+    mk(S, 'line', { x1: 196, y1: Y, x2: 244, y2: Y, stroke: 'currentColor', 'stroke-width': 1.6, 'data-group': 'core' });
+    dC.T(220, 122, 'F1 1 A', 's', 'middle', 'core');
+    f1.parentNode.appendChild(f1);
+    // D1 (anode left)
+    var d1 = dC.part('d1', 318, 112, 50, 50, 'core');
+    mk(S, 'polygon', { points: '330,130 330,150 350,140', 'class': 'body', 'data-group': 'core' });
+    mk(S, 'line', { x1: 352, y1: 130, x2: 352, y2: 150, stroke: 'currentColor', 'stroke-width': 2, 'data-group': 'core' });
+    dC.T(341, 122, 'D1', 's', 'middle', 'core');
+    dC.T(341, 168, 'STPS2H100A', 's', 'middle', 'core');
+    d1.parentNode.appendChild(d1);
+
+    // shunts: D2, C1, C2
+    var d2 = dC.part('d2', 380, 168, 60, 70, 'core');
+    dC.W('vprot', [[410, Y], [410, 186]], 'core');
+    mk(S, 'polygon', { points: '402,206 418,206 410,190', 'class': 'body', 'data-group': 'core' });
+    mk(S, 'path', { d: 'M401,186 L419,186 M401,186 L401,183 M419,186 L419,189', stroke: 'currentColor', 'stroke-width': 2, fill: 'none', 'data-group': 'core' });
+    dC.W('cgnd', [[410, 206], [410, 236]], 'core grounds');
+    dC.gnd('cgnd', 410, 236, 'core grounds');
+    dC.T(388, 222, 'D2', 's', 'end', 'core');
+    dC.T(410, 262, 'SMBJ28A', 's', 'middle', 'core');
+    d2.parentNode.appendChild(d2);
+    dC.dot('vprot', 410, Y, 'core');
+    function capV(id, x, label, topNet, groups, cy, topY, lx, ly, anchor) {
+      var p = dC.part(id, x - 24, cy - 28, 80, 62, groups);
+      dC.W(topNet, [[x, topY], [x, cy - 4]], groups);
+      mk(S, 'rect', { x: x - 12, y: cy - 3, width: 24, height: 6, fill: 'var(--bg)', 'data-group': groups });
+      mk(S, 'line', { x1: x - 11, y1: cy - 4, x2: x + 11, y2: cy - 4, stroke: 'currentColor', 'stroke-width': 2, 'data-group': groups });
+      mk(S, 'line', { x1: x - 11, y1: cy + 4, x2: x + 11, y2: cy + 4, stroke: 'currentColor', 'stroke-width': 2, 'data-group': groups });
+      dC.T(lx, ly, label, 's', anchor, groups);
+      p.parentNode.appendChild(p);
+      return p;
+    }
+    capV('c1', 470, 'C1 47 µF', 'vprot', 'core', 190, Y, 476, 168, 'start');
+    dC.W('cgnd', [[470, 194], [470, 236]], 'core grounds'); dC.gnd('cgnd', 470, 236, 'core grounds'); dC.dot('vprot', 470, Y, 'core');
+    capV('c2', 530, 'C2 1 µF', 'vprot', 'core', 190, Y, 536, 168, 'start');
+    dC.W('cgnd', [[530, 194], [530, 236]], 'core grounds'); dC.gnd('cgnd', 530, 236, 'core grounds'); dC.dot('vprot', 530, Y, 'core');
+    dC.dot('vprot', 590, Y, 'core sense');
+
+    // U1
+    var u1 = dC.part('u1', 620, 100, 140, 110, 'core');
+    body(620, 110, 130, 90, 'core');
+    dC.T(685, 128, 'U1 buck', 't', 'middle', 'core');
+    dC.T(626, 158, 'VIN', 'm', 'start', 'core');
+    dC.T(744, 158, 'VOUT', 'm', 'end', 'core');
+    dC.T(685, 174, 'D36V28F5', 's', 'middle', 'core');
+    dC.T(685, 190, '5.3-50 V in, 5 V out', 's', 'middle', 'core');
+    dC.T(694, 222, 'GND', 'm', 'start', 'core');
+    u1.parentNode.appendChild(u1);
+    dC.W('cgnd', [[685, 200], [685, 236]], 'core grounds'); dC.gnd('cgnd', 685, 236, 'core grounds');
+    dC.W('v5out', [[750, Y], [880, Y]], 'core');
+    dC.PD('vprot', 620, Y, 'core'); dC.PD('v5out', 750, Y, 'core');
+    // DevKit pins
+    var dk = dC.part('dk5v', 880, 120, 170, 40, 'core');
+    body(880, 120, 170, 40, 'core'); dC.T(965, 137, 'DevKit 5V pin', 't', 'middle', 'core'); dC.T(965, 152, '(USB unplugged)', 's', 'middle', 'core');
+    dk.parentNode.appendChild(dk);
+    var dg = dC.part('dkgnd', 880, 180, 170, 40, 'grounds');
+    body(880, 180, 170, 40, 'grounds'); dC.T(965, 205, 'DevKit GND', 't', 'middle', 'grounds');
+    dg.parentNode.appendChild(dg);
+    dC.W('cgnd', [[880, 200], [850, 200], [850, 236]], 'grounds'); dC.gnd('cgnd', 850, 236, 'grounds');
+
+    // divider (optional)
+    dC.W('vprot', [[590, Y], [590, 182]], 'sense');
+    var r1 = dC.part('r1', 570, 176, 110, 56, 'sense');
+    body(584, 182, 12, 44, 'sense'); dC.T(604, 208, 'R1 100 kΩ', 's', 'start', 'sense');
+    r1.parentNode.appendChild(r1);
+    dC.W('vdiv', [[590, 226], [590, 270], [640, 270]], 'sense');
+    dC.W('vdiv', [[590, 270], [590, 292]], 'sense');
+    dC.dot('vdiv', 590, 270, 'sense');
+    var r2 = dC.part('r2', 570, 286, 110, 56, 'sense');
+    body(584, 292, 12, 44, 'sense'); dC.T(604, 318, 'R2 10 kΩ', 's', 'start', 'sense');
+    r2.parentNode.appendChild(r2);
+    dC.W('cgnd', [[590, 336], [590, 356]], 'sense grounds'); dC.gnd('cgnd', 590, 356, 'sense grounds');
+    var r3 = dC.part('r3', 632, 250, 66, 40, 'sense');
+    body(640, 264, 50, 12, 'sense'); dC.T(665, 258, 'R3 1 kΩ', 's', 'middle', 'sense');
+    r3.parentNode.appendChild(r3);
+    dC.W('vsense', [[690, 270], [880, 270]], 'sense');
+    dC.dot('vsense', 760, 270, 'sense');
+    capV('c3', 760, 'C3 100 nF', 'vsense', 'sense', 318, 270, 746, 322, 'end');
+    // fix C3 top wire: from the node at y 270 down to the plate
+    dC.W('cgnd', [[760, 322], [760, 356]], 'sense grounds'); dC.gnd('cgnd', 760, 356, 'sense grounds');
+    dC.W('vsense', [[820, 270], [820, 300]], 'sense');
+    dC.dot('vsense', 820, 270, 'sense');
+    var d3 = dC.part('d3', 784, 300, 112, 50, 'sense');
+    body(790, 300, 100, 44, 'sense'); dC.T(840, 318, 'D3 BAT54S', 's', 'middle', 'sense'); dC.T(840, 334, 'to 3V3 and GND', 's', 'middle', 'sense');
+    d3.parentNode.appendChild(d3);
+    var gp7 = dC.part('gpio7', 880, 250, 170, 40, 'sense');
+    body(880, 250, 170, 40, 'sense'); dC.T(965, 267, 'GPIO7 (ADC1_CH6)', 't', 'middle', 'sense'); dC.T(965, 282, '1 V = 11 V at V_PROT', 's', 'middle', 'sense');
+    gp7.parentNode.appendChild(gp7);
+    dC.PD('vsense', 880, 270, 'sense');
+    dC.T(20, 275, 'Optional supply sense', 't', 'start', 'sense');
+    dC.T(20, 292, 'Tap the same switched feed as U1.', 's', 'start', 'sense');
+
+    // chassis
+    var ch = dC.part('chassis', 20, 380, 300, 62, 'grounds');
+    body(20, 386, 300, 50, 'grounds'); dC.T(170, 406, 'Chassis ground bolt (cabin)', 't', 'middle', 'grounds'); dC.T(170, 424, 'ring terminal, paint removed. All GND symbols join here.', 's', 'middle', 'grounds');
+    ch.parentNode.appendChild(ch);
+    dC.W('cgnd', [[170, 436], [170, 448]], 'grounds'); dC.gnd('cgnd', 170, 448, 'grounds');
+    dC.T(560, 100, 'V_PROT', 'm', 'middle', 'core');
+    dC.T(240, 100, 'V_BAT_SW', 'm', 'middle', 'core');
+    dC.T(815, 126, '5 V', 'm', 'middle', 'core');
+    dC.T(470, 292, 'D2, C1, C2 shunt to GND', 's', 'middle', 'core');
+  })();
+
+  /* ---------- panel, selection ---------- */
+  var panelBody = document.getElementById('panelBody');
+  var locked = null, hovered = null;
+  function idToNet(id) { if (NETS[id]) return id; if (PARTS[id] && PARTS[id].net) return PARTS[id].net; return null; }
+  function render(id) {
+    panelBody.innerHTML = '';
+    if (!id) {
+      var h = document.createElement('h3'); h.textContent = 'Nothing selected'; panelBody.appendChild(h);
+      var p = document.createElement('p'); p.className = 'sub'; p.textContent = 'Hover or tap a wire, pin or part. The whole net lights up and its details show here. Click a row in a table below to do the same.'; panelBody.appendChild(p);
+      return;
+    }
+    var n = NETS[id], pt = PARTS[id];
+    var h3 = document.createElement('h3'); h3.textContent = n ? n.name : pt.name; panelBody.appendChild(h3);
+    if (n) {
+      var dl = document.createElement('dl');
+      function row(k, v) { var dt = document.createElement('dt'); dt.textContent = k; var dd = document.createElement('dd'); dd.innerHTML = v; dl.appendChild(dt); dl.appendChild(dd); }
+      row('Signal', n.signal); row('From → to', n.route); row('Level', n.level); row('Wire', n.wire + ' (suggested)');
+      panelBody.appendChild(dl);
+      if (n.warn) { var wp = document.createElement('div'); wp.className = 'warn'; wp.innerHTML = n.warn.map(function (s) { return '<span class="wl">Warning:</span> ' + s; }).join('<br>'); panelBody.appendChild(wp); }
+      if (n.notes) { var ul = document.createElement('ul'); n.notes.forEach(function (s) { var li = document.createElement('li'); li.innerHTML = s; ul.appendChild(li); }); panelBody.appendChild(ul); }
+    } else {
+      var p2 = document.createElement('p'); p2.textContent = pt.text; panelBody.appendChild(p2);
+      if (pt.net) { var p3 = document.createElement('p'); p3.className = 'sub'; p3.textContent = 'Lit: net "' + NETS[pt.net].name + '".'; panelBody.appendChild(p3); }
+    }
+  }
+  function apply(id) {
+    var net = id ? idToNet(id) : null;
+    ['svgB', 'svgC'].forEach(function (sid) {
+      var svg = document.getElementById(sid);
+      svg.classList.toggle('sel', !!net);
+      Array.prototype.forEach.call(svg.querySelectorAll('[data-net]'), function (e) { e.classList.toggle('hl', !!net && e.getAttribute('data-net') === net); });
+      Array.prototype.forEach.call(svg.querySelectorAll('.part,.mod'), function (e) { e.classList.toggle('hl', !!id && e.getAttribute('data-id') === id); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('tr[data-net]'), function (tr) { tr.classList.toggle('hl', !!net && tr.getAttribute('data-net') === net); });
+    Array.prototype.forEach.call(document.querySelectorAll('.chips button'), function (b) { b.setAttribute('aria-pressed', locked && b.getAttribute('data-net') === idToNet(locked) ? 'true' : 'false'); });
+    render(id);
+  }
+  function current() { return locked || hovered; }
+  function lock(id) {
+    locked = id;
+    apply(current());
+    try { if (id && NETS[id]) history.replaceState(null, '', '#net-' + id); } catch (e) {}
+  }
+  function clearSel() {
+    locked = null; hovered = null; apply(null);
+    try { history.replaceState(null, '', '#' + view); } catch (e) {}
+  }
+  function targetId(e) {
+    var t = e.target; if (!t.closest) return null;
+    var n = t.closest('[data-id]'); return n ? n.getAttribute('data-id') : null;
+  }
+  ['svgB', 'svgC'].forEach(function (sid) {
+    var svg = document.getElementById(sid);
+    svg.addEventListener('mouseover', function (e) { var id = targetId(e); if (id) { hovered = id; apply(current()); } });
+    svg.addEventListener('mouseout', function (e) { hovered = null; apply(current()); });
+    svg.addEventListener('click', function (e) {
+      var id = targetId(e);
+      if (!id) { clearSel(); return; }
+      if (locked === id) { locked = null; apply(current()); } else { lock(id); }
+    });
+    svg.addEventListener('focusin', function (e) { var id = targetId(e); if (id) { hovered = id; apply(current()); } });
+    svg.addEventListener('focusout', function () { hovered = null; apply(current()); });
+    svg.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { var id = targetId(e); if (id) { e.preventDefault(); lock(id); } }
+      if (e.key === 'Escape') clearSel();
+    });
+  });
+  document.getElementById('clear').addEventListener('click', clearSel);
+
+  // tables
+  Array.prototype.forEach.call(document.querySelectorAll('tr[data-net]'), function (tr) {
+    tr.addEventListener('click', function () {
+      var net = tr.getAttribute('data-net');
+      if (NETS[net] && NETS[net].view !== view) setView(NETS[net].view, false);
+      lock(net);
+    });
+    tr.addEventListener('mouseenter', function () { hovered = tr.getAttribute('data-net'); apply(current()); });
+    tr.addEventListener('mouseleave', function () { hovered = null; apply(current()); });
+  });
+
+  // net chips
+  function chips(boxId, v) {
+    var box = document.getElementById(boxId);
+    Object.keys(NETS).forEach(function (k) {
+      if (NETS[k].view !== v) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('data-net', k); b.setAttribute('aria-pressed', 'false');
+      var s = document.createElement('span'); s.className = 'sw'; s.style.background = 'var(' + NETS[k].color + ')';
+      b.appendChild(s); b.appendChild(document.createTextNode(NETS[k].name));
+      b.addEventListener('click', function () { if (locked === k) { locked = null; apply(current()); } else lock(k); });
+      box.appendChild(b);
+    });
+  }
+  chips('chipsB', 'bench'); chips('chipsC', 'car');
+
+  // group toggles
+  var off = {};
+  function applyGroups() {
+    ['svgB', 'svgC'].forEach(function (sid) {
+      Array.prototype.forEach.call(document.getElementById(sid).querySelectorAll('[data-group]'), function (e) {
+        var g = (e.getAttribute('data-group') || '').split(' ').filter(Boolean), hide = false;
+        g.forEach(function (x) { if (off[x]) hide = true; });
+        e.classList.toggle('hidden', hide);
+      });
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.gt'), function (b) {
+    b.addEventListener('click', function () {
+      var g = b.getAttribute('data-g'), on = b.getAttribute('aria-pressed') !== 'true';
+      b.setAttribute('aria-pressed', on ? 'true' : 'false'); off[g] = !on; applyGroups();
+    });
+  });
+
+  // views
+  var view = 'bench';
+  function setView(v, push) {
+    view = v;
+    ['bench', 'car'].forEach(function (n) {
+      document.getElementById('view-' + n).classList.toggle('hidden', n !== v);
+      document.getElementById('tbl-' + n).classList.toggle('hidden', n !== v);
+      document.getElementById('tab-' + n).setAttribute('aria-selected', n === v ? 'true' : 'false');
+    });
+    if (push) { locked = null; hovered = null; apply(null); try { history.replaceState(null, '', '#' + v); } catch (e) {} }
+  }
+  document.getElementById('tab-bench').addEventListener('click', function () { setView('bench', true); });
+  document.getElementById('tab-car').addEventListener('click', function () { setView('car', true); });
+  function fromHash() {
+    var h = (location.hash || '').replace(/^#/, '');
+    if (h === 'car' || h === 'bench') { setView(h, false); locked = null; apply(null); return; }
+    if (h.indexOf('net-') === 0 && NETS[h.slice(4)]) { setView(NETS[h.slice(4)].view, false); locked = h.slice(4); apply(locked); return; }
+    var el = h && document.getElementById(h);
+    if (el) {
+      var inCar = el.closest && el.closest('#tbl-car');
+      setView(inCar ? 'car' : 'bench', false);
+      if (el.scrollIntoView) el.scrollIntoView();
+    }
+  }
+  window.addEventListener('hashchange', fromHash);
+  apply(null);
+  fromHash();
+})();
+</script>
+</body>
+</html>
