@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "author": "maskeynihal",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-s3-devkitc-1", "id": "mcu", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-gate-not", "id": "npn", "top": 40, "left": 220, "attrs": {} },
+    { "type": "wokwi-potentiometer", "id": "batt", "top": -120, "left": 160, "attrs": {} },
+    { "type": "wokwi-potentiometer", "id": "kline", "top": -120, "left": 260, "attrs": {} }
+  ],
+  "connections": [
+    [ "mcu:TX", "$serialMonitor:RX", "", [] ],
+    [ "mcu:RX", "$serialMonitor:TX", "", [] ],
+    [ "npn:A", "mcu:17", "", [] ],
+    [ "npn:OUT", "mcu:18", "", [] ],
+    [ "npn:OUT", "mcu:8", "", [] ],
+    [ "batt:GND", "mcu:GND.2", "", [] ],
+    [ "batt:VCC", "mcu:3V3.1", "", [] ],
+    [ "batt:SIG", "mcu:5", "", [] ],
+    [ "kline:GND", "mcu:GND.2", "", [] ],
+    [ "kline:VCC", "mcu:3V3.1", "", [] ],
+    [ "kline:SIG", "mcu:4", "", [] ]
+  ],
+  "dependencies": {}
+}
