@@ -1,0 +1,6 @@
+# Wokwi project for the kline_tester SIM copy (ESP32-S3 DevKitC-1).
+# Build first: make build-sim P=kline_tester
+[wokwi]
+version = 1
+firmware = '../../../../build/kline_tester/sim/kline_tester_sim.ino.merged.bin'
+elf = '../../../../build/kline_tester/sim/kline_tester_sim.ino.elf'

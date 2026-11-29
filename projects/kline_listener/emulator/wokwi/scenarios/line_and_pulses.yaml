@@ -1,0 +1,47 @@
+# kline_listener in Wokwi. What stands in for what:
+#   pot "batt"  -> GPIO5 = the 100k/10k tap on OBD pin 16 (x11)
+#   pot "kline" -> GPIO4 = the 1M/100k tap on OBD pin 7 (x11)
+#   10k pull-up + button "kpulse" -> GPIO18 (UART2 RX) and GPIO8 (level
+#     sampling), the digital K-line tap: released = idle high, pressed = low
+# Wokwi's ESP32 ADC model reads about +0.14 V high, so positions are picked
+# for clear states, not exact volts. Exact maths is in the native tests.
+# First run (2026-11-27) showed core 3.x won't digitalRead() GPIO18 while UART2
+# owns it, so level sampling moved to GPIO8 on the same node (ADR 0018).
+name: 'kline_listener line verdicts + wake-up pulses'
+version: 1
+author: 'maskeynihal'
+steps:
+  - wait-serial: 'kline_listener boot ok'
+  - set-control: { part-id: batt, name: position, value: 0.30 }
+  - set-control: { part-id: kline, name: position, value: 0.29 }
+  - wait-serial: 'state pulled_up'
+
+  # fast-init wake-up: 25 ms low after idle
+  - delay: 500ms
+  - set-control: { part-id: kpulse, name: pressed, value: 1 }
+  - delay: 25ms
+  - set-control: { part-id: kpulse, name: pressed, value: 0 }
+  - wait-serial: 'fastinit wakeup low='
+
+  # 5-baud address 0x33 = 00110011, LSB first:
+  # start(L) b0=1 b1=1 b2=0 b3=0 b4=1 b5=1 b6=0 b7=0 stop(H), 200 ms each
+  - delay: 500ms
+  - set-control: { part-id: kpulse, name: pressed, value: 1 }
+  - delay: 200ms
+  - set-control: { part-id: kpulse, name: pressed, value: 0 }
+  - delay: 400ms
+  - set-control: { part-id: kpulse, name: pressed, value: 1 }
+  - delay: 400ms
+  - set-control: { part-id: kpulse, name: pressed, value: 0 }
+  - delay: 400ms
+  - set-control: { part-id: kpulse, name: pressed, value: 1 }
+  - delay: 400ms
+  - set-control: { part-id: kpulse, name: pressed, value: 0 }
+  - wait-serial: 'init5 addr=0x33'
+
+  # pin 7 drops: low verdict (inconclusive, never "not connected")
+  - set-control: { part-id: kline, name: position, value: 0.0 }
+  - wait-serial: 'state low'
+  # battery gone
+  - set-control: { part-id: batt, name: position, value: 0.0 }
+  - wait-serial: 'state no_battery'

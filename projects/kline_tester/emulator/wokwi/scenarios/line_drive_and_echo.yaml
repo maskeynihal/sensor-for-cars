@@ -1,0 +1,30 @@
+# kline_tester in Wokwi: proves the line-drive mechanism on a real ESP32-S3
+# core, which the native mocks can't. Stand-ins:
+#   NOT gate "npn": GPIO17 (UART2 TX) -> inverted -> the "K-line" net, which
+#     feeds GPIO18 (UART2 RX) and GPIO8 (level). Same logic as the real NPN
+#     with its pull-up: TX high = line low. Idle TX (inverted) = line high.
+#   pots "batt" / "kline": the x11 ADC taps on OBD pins 16 / 7.
+# There is no ECU here, so every init must fail. HOW it fails is the test:
+#   - not "line did not go low"  => toggling TX inversion really drives the line
+#   - not "no echo"              => our bytes come back through the RX path
+#   - "fast no response"         => echo OK, wake-up OK, just no ECU
+#   - "init5 sync timeout"       => all 10 5-baud bits sent, nobody answered
+# The full protocol (ECU answering) is covered by the native ECU model tests.
+name: 'kline_tester line drive + echo (no ECU)'
+version: 1
+author: 'maskeynihal'
+steps:
+  - wait-serial: 'kline_tester boot ok'
+  - set-control: { part-id: batt, name: position, value: 0.30 }
+  - set-control: { part-id: kline, name: position, value: 0.29 }
+  - delay: 300ms
+  - write-serial: "check\n"
+  - wait-serial: 'idle=high'
+  - write-serial: "fast 10\n"
+  - wait-serial: 'attempt 1/1 fast addr=0x10'
+  - wait-serial: 'fast no response'
+  - write-serial: "init5 33\n"
+  - wait-serial: 'attempt 1/1 init5 addr=0x33 baud=10400'
+  - wait-serial: 'init5 sync timeout'
+  - write-serial: "send 04\n"
+  - wait-serial: 'refused 04: not a read-only service'
