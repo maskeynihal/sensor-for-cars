@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -39,6 +40,14 @@ extern std::vector<PinEvent> pinLog;  // every digitalWrite that changed a level
 extern std::string serialOut;  // everything printed since reset()
 extern std::string serialIn;   // bytes waiting to be read
 
+// ---- Serial1 / Serial2 (ESP32 UARTs) ----
+// Serial1 is wired to the GPS in trip_tracker: tests push NMEA into gpsIn.
+extern std::string gpsIn;     // bytes waiting on Serial1 RX
+extern std::string gpsOut;    // everything written to Serial1
+extern unsigned long gpsBaud; // last Serial1.begin() baud (0 = not begun)
+extern int gpsRxPin, gpsTxPin;
+extern std::string serial2In, serial2Out;
+
 // ---- I2C ----
 extern std::vector<uint8_t> i2cDevices;  // addresses that ACK
 
@@ -57,6 +66,41 @@ extern int ds18b20Count;
 // NAN == read failure.
 extern float dhtTempC;
 extern float dhtHumidity;
+
+// ---- ESP32 chip ----
+extern float chipTempC;  // temperatureRead()
+extern uint64_t efuseMac;   // ESP.getEfuseMac() (default 0x5E1F2A3B4C3D)
+extern int resetReason;     // esp_reset_reason() (default ESP_RST_POWERON = 1)
+extern bool loopWdtEnabled; // enableLoopWDT() called
+extern int tasksCreated;    // xTaskCreatePinnedToCore() calls
+extern int lastTaskCore;    // core id of the last one (-1 = none)
+extern uint32_t lastTaskStack;
+extern size_t gpsRxBuf;     // last Serial1.setRxBufferSize()
+
+// ---- WiFi (softAP) ----
+extern bool wifiApOk;           // what WiFi.softAP() returns
+extern int wifiApCalls;         // softAP() attempts
+extern std::string wifiApSsid;  // last softAP() ssid / pass
+extern std::string wifiApPass;
+extern int wifiMode;            // last WiFi.mode() argument
+extern int wifiClients;         // WiFi.softAPgetStationNum() (stations connected to the AP)
+
+// ---- WebServer ----
+struct HttpResponse {
+  int code = 0;              // 0 = no server began / handler sent nothing
+  std::string contentType;
+  std::string body;
+};
+// Set by WebServer::begin(); serves one GET synchronously.
+extern std::function<HttpResponse(const std::string &pathAndQuery)> httpServe;
+// GET "/path?a=1&b=2" against the sketch's WebServer. code 0 if none began.
+HttpResponse httpGet(const std::string &pathAndQuery);
+
+// ---- Preferences (NVS) ----
+// namespace -> key -> raw bytes. Persists across begin()/end() within a test
+// (models flash surviving a reboot of the sketch); cleared by reset().
+extern std::map<std::string, std::map<std::string, std::string>> prefs;
+void prefsClear();
 
 void reset();
 

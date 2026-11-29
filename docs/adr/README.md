@@ -16,3 +16,7 @@ Format: [0000-template.md](0000-template.md). New ADR: `/adr <title>` (Claude Co
 | [0010](0010-hj60-ili9488-tft-and-sim-shim.md) | ILI9488 TFT, DIYables library, ILI9341 shim in Wokwi | Accepted | hj60_coolant |
 | [0011](0011-hj60-wokwi-sender-chip.md) | Custom Wokwi chip for the mode B sender circuit | Accepted | hj60_coolant |
 | [0012](0012-hj60-move-to-esp32-s3.md) | hj60_coolant moves to ESP32-S3 DevKitC-1 (N16R8) | Accepted | hj60_coolant |
+| [0013](0013-trip-tracker-on-esp32-s3.md) | trip_tracker on ESP32-S3 DevKitC-1 (N16R8), pin allocation | Proposed | trip_tracker |
+| [0014](0014-trip-tracker-own-nmea-parser.md) | Own NMEA parser instead of TinyGPSPlus | Proposed | trip_tracker |
+| [0015](0015-trip-tracker-wokwi-standins.md) | Wokwi stand-ins: neo6m-gps chip + potentiometers for GY-61 | Proposed | trip_tracker |
+| [0016](0016-trip-tracker-gps-and-accel-parts.md) | New parts: NEO-6M GPS, GY-61 (ADXL335), ILI9488 TFT reuse | Proposed | trip_tracker |

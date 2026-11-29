@@ -2,6 +2,7 @@
 // sketches in this repo use; extend when a sketch needs more.
 #pragma once
 #include <cmath>
+#include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -9,6 +10,7 @@
 #include <string>
 #include <type_traits>
 
+#include "WString.h"
 #include "sim.h"
 
 typedef bool boolean;
@@ -56,6 +58,9 @@ inline void analogReadResolution(uint8_t) {}
 inline void analogSetAttenuation(adc_attenuation_t) {}
 inline void analogSetPinAttenuation(uint8_t, adc_attenuation_t) {}
 
+// ESP32 internal temperature sensor (degC), returns sim::chipTempC.
+float temperatureRead();
+
 unsigned long millis();
 unsigned long micros();
 void delay(unsigned long ms);
@@ -65,6 +70,13 @@ long random(long max);
 long random(long min, long max);
 void randomSeed(unsigned long seed);
 
+class Print;
+class Printable {
+public:
+  virtual ~Printable() = default;
+  virtual size_t printTo(Print &p) const = 0;
+};
+
 class Print {
 public:
   virtual ~Print() = default;
@@ -73,6 +85,8 @@ public:
 
   size_t print(const char *s) { return write(s); }
   size_t print(const std::string &s) { return write(s.c_str()); }
+  size_t print(const String &s) { return write(s.c_str()); }
+  size_t print(const Printable &p) { return p.printTo(*this); }
   size_t print(char c) { return write((uint8_t)c); }
   size_t print(unsigned char v, int base = DEC) { return print((unsigned long)v, base); }
   size_t print(int v, int base = DEC) { return print((long)v, base); }
@@ -81,25 +95,57 @@ public:
   size_t print(unsigned long v, int base = DEC);
   size_t print(double v, int digits = 2);
 
+  size_t printf(const char *fmt, ...) __attribute__((format(printf, 2, 3))) {
+    char b[256];
+    va_list ap; va_start(ap, fmt);
+    int n = vsnprintf(b, sizeof b, fmt, ap);
+    va_end(ap);
+    if (n < 0) return 0;
+    return write(b);  // truncated at 255 chars, like a small stack buffer
+  }
+
   size_t println() { return write("\r\n"); }
   template <class T> size_t println(T v) { size_t n = print(v); return n + println(); }
   template <class T> size_t println(T v, int fmt) { size_t n = print(v, fmt); return n + println(); }
 };
 
+#define SERIAL_8N1 0x800001c  // value from the ESP32 core; only passed through
+
+// Each instance has its own RX/TX buffers in sim::. Serial = serialIn/serialOut,
+// Serial1 = gpsIn/gpsOut, Serial2 = serial2In/serial2Out.
 class HardwareSerial : public Print {
 public:
-  void begin(unsigned long) {}
+  HardwareSerial() : in_(&sim::serialIn), out_(&sim::serialOut) {}
+  HardwareSerial(std::string *in, std::string *out, int uart = 0) : in_(in), out_(out), uart_(uart) {}
+  // ESP32 signature; AVR-style begin(baud) still works through the defaults.
+  void begin(unsigned long baud, uint32_t config = SERIAL_8N1, int8_t rxPin = -1, int8_t txPin = -1,
+             bool invert = false);
   void end() {}
-  int available() { return (int)sim::serialIn.size(); }
+  size_t setRxBufferSize(size_t n) { if (uart_ == 1) sim::gpsRxBuf = n; return n; }
+  size_t setTxBufferSize(size_t n) { return n; }
+  int available() { return (int)in_->size(); }
   int read();
-  int peek() { return sim::serialIn.empty() ? -1 : (uint8_t)sim::serialIn[0]; }
+  int peek() { return in_->empty() ? -1 : (uint8_t)(*in_)[0]; }
   void flush() {}
-  size_t write(uint8_t c) override { sim::serialOut.push_back((char)c); return 1; }
+  size_t write(uint8_t c) override { out_->push_back((char)c); return 1; }
   using Print::write;
   explicit operator bool() const { return true; }
+
+private:
+  std::string *in_;
+  std::string *out_;
+  int uart_ = 0;
 };
 
 extern HardwareSerial Serial;
+extern HardwareSerial Serial1;
+extern HardwareSerial Serial2;
+
+// ESP32 core: Arduino.h also brings in FreeRTOS, Esp.h and esp_system.h.
+#include "Esp.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
 
 // Sketch entry points (defined by the .ino under test).
 void setup();

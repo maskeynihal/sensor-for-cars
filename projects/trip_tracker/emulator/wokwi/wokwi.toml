@@ -1,0 +1,12 @@
+# Wokwi project for the trip_tracker SIM copy (ESP32-S3 DevKitC-1).
+# Build first: make build-sim P=trip_tracker
+[wokwi]
+version = 1
+firmware = '../../../../build/trip_tracker/sim/trip_tracker_sim.ino.merged.bin'
+elf = '../../../../build/trip_tracker/sim/trip_tracker_sim.ino.elf'
+
+# Sim-only custom chip: u-blox NEO-6M GPS stand-in (NMEA over UART 9600).
+# Rebuild: wokwi-cli chip compile chips/neo6m-gps.chip.c -o chips/neo6m-gps.chip.wasm
+[[chip]]
+name = 'neo6m-gps'
+binary = 'chips/neo6m-gps.chip.wasm'

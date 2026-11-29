@@ -1,0 +1,14 @@
+# Speed gate passes (60 km/h), then X axis pulled low for ~1.2 s -> BRAKE.
+# Pot 0.5 = 1650 mV (0 g). 0.4 = 1320 mV = about -1 g.
+name: 'trip_tracker brake event'
+version: 1
+author: 'maskeynihal'
+steps:
+  - set-control: { part-id: gps, name: speed, value: 60 }
+  - wait-serial: 'trip_tracker boot ok'
+  - wait-serial: 'gps NO_FIX -> FIX'
+  - delay: 2000ms
+  - set-control: { part-id: accx, name: position, value: 0.4 }
+  - delay: 1200ms
+  - set-control: { part-id: accx, name: position, value: 0.5 }
+  - wait-serial: 'event BRAKE'

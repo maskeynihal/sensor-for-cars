@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trip Tracker Live</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--fg:#1b1f24;--mut:#69717d;--line:#e2e5ea;--ok:#1a7f37;--warn:#b25e00;--bad:#c62828;--acc:#0b63ce;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1216;--card:#171b21;--fg:#e6e9ee;--mut:#8b94a1;--line:#272d36;--ok:#3fb950;--warn:#e3a33b;--bad:#f0605a;--acc:#5aa2ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,-apple-system,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:2}
+h1{font-size:16px;margin:0}.pill{padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid currentColor}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.mut{color:var(--mut)}
+main{display:grid;gap:12px;padding:12px 16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 8px}
+.big{font-size:44px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}.unit{font-size:14px;color:var(--mut);margin-left:4px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td{padding:3px 0;border-bottom:1px solid var(--line)}td:last-child{text-align:right;font-family:var(--mono)}
+tr:last-child td{border-bottom:0}.wide{grid-column:1/-1}
+canvas{width:100%;display:block}
+.bar{height:8px;background:var(--line);border-radius:4px;position:relative;margin:2px 0 8px}.bar i{position:absolute;top:0;bottom:0;background:var(--acc);border-radius:4px}
+#log,#con{font:12px/1.5 var(--mono);height:220px;overflow:auto;margin:0;white-space:pre-wrap;word-break:break-all}
+#log div{padding:1px 0}.tag{display:inline-block;min-width:56px;font-weight:700}
+form{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}input{flex:1;min-width:140px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font-family:var(--mono)}
+button{padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer}button:hover{border-color:var(--acc)}
+label{font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header><h1>Trip Tracker — live</h1><span id="conn" class="pill mut">connecting</span><span id="src" class="mut"></span><span style="flex:1"></span><span id="age" class="mut"></span><a href="/log" id="logdl" class="mut" style="margin-left:12px" title="Every line from the board and every command sent, with timestamps">⬇ download log</a></header>
+<main>
+  <section class="card wide"><h2>ESP32 screen (live mirror of the 3.5" TFT)</h2>
+    <canvas id="tft" width="480" height="320" style="width:100%;max-width:960px;aspect-ratio:3/2;image-rendering:pixelated;background:#000;border-radius:6px;display:block;margin:auto"></canvas>
+    <div class="mut" style="font-size:12px;margin-top:6px"><span id="tftinfo">waiting for the board to draw…</span> &nbsp;
+      <button id="tftsync" style="font-size:11px">resync screen</button></div></section>
+  <section class="card"><h2>Speed</h2><div><span class="big" id="kmh">--</span><span class="unit">km/h</span></div>
+    <table style="margin-top:10px"><tr><td>Heading</td><td id="crs">--</td></tr><tr><td>Altitude</td><td id="alt">--</td></tr><tr><td>UTC</td><td id="utc">--</td></tr></table></section>
+  <section class="card"><h2>GPS</h2><div><span id="gps" class="pill mut">--</span></div>
+    <table style="margin-top:10px"><tr><td>Satellites</td><td id="sats">--</td></tr><tr><td>HDOP</td><td id="hdop">--</td></tr>
+    <tr><td>Latitude</td><td id="lat">--</td></tr><tr><td>Longitude</td><td id="lon">--</td></tr><tr><td>Map</td><td><a id="map" href="#" target="_blank" rel="noopener">--</a></td></tr></table></section>
+  <section class="card"><h2>G-force (lon vs lat)</h2><canvas id="ball" width="240" height="240" style="max-width:240px;margin:auto"></canvas>
+    <table><tr><td>Longitudinal (brake − / accel +)</td><td id="glon">--</td></tr><tr><td>Lateral (left +)</td><td id="glat">--</td></tr></table></section>
+  <section class="card"><h2>Accelerometer axes</h2><table>
+    <tr><td>Axis</td><td>mV · g</td></tr>
+    <tr><td>X (forward)</td><td id="ax">--</td></tr><tr><td>Y (left)</td><td id="ay">--</td></tr><tr><td>Z (up)</td><td id="az">--</td></tr></table>
+    <div style="margin-top:8px"><label>X</label><div class="bar"><i id="bx"></i></div><label>Y</label><div class="bar"><i id="by"></i></div><label>Z</label><div class="bar"><i id="bz"></i></div></div></section>
+  <section class="card"><h2>Check vs this computer's location</h2>
+    <div class="mut" style="font-size:12px">Uses the browser's location (macOS Location Services, WiFi-based, usually ±20–100 m) as a reference for the ESP32's GPS. Stays on this computer.</div>
+    <form onsubmit="return false" style="margin-top:8px"><button id="geoBtn">use browser location</button></form>
+    <table style="margin-top:8px">
+      <tr><td>Browser</td><td id="bpos">--</td></tr><tr><td>Browser accuracy</td><td id="bacc">--</td></tr>
+      <tr><td>ESP32 GPS</td><td id="epos">--</td></tr>
+      <tr><td>Distance apart</td><td id="bdist">--</td></tr><tr><td>Direction (browser → GPS)</td><td id="bbear">--</td></tr>
+      <tr><td>Verdict</td><td id="bverd">--</td></tr></table></section>
+  <section class="card"><h2>Satellites (GPS search)</h2>
+    <div id="satsum" class="mut" style="font-size:12px">Press <b>show satellites</b>: the board echoes the GPS's raw sentences (nmea on) so the search can be seen.</div>
+    <canvas id="satbars" height="150" style="width:100%;margin-top:8px"></canvas>
+    <div class="mut" style="font-size:11px">Bar = signal strength (dB) per satellite. Grey = on the search list, not heard. Fix needs 4+ at about 30 dB. Green = used in the fix.</div>
+    <form onsubmit="return false" style="margin-top:8px"><button id="satOn">show satellites</button><button id="satOff">hide</button></form></section>
+  <section class="card"><h2>ESP32 WiFi dashboard</h2><div><span id="wifi" class="pill mut">--</span></div>
+    <table style="margin-top:10px"><tr><td>Network (SSID)</td><td id="ssid">--</td></tr><tr><td>Password</td><td id="wpass">--</td></tr>
+    <tr><td>Address</td><td id="wip">--</td></tr><tr><td>Phones connected</td><td id="wcli">--</td></tr></table>
+    <div class="mut" style="font-size:12px;margin-top:8px">On your phone: join this WiFi network, then open <b id="wurl">http://192.168.4.1</b>. The board serves its own live page there — no laptop needed.</div>
+    <form onsubmit="return false" style="margin-top:8px"><button data-c="wifi">refresh WiFi info</button></form></section>
+  <section class="card wide"><h2>G history (last 30 s)</h2><canvas id="chart" height="140"></canvas>
+    <div class="mut" style="font-size:12px"><span style="color:#e5534b">■</span> longitudinal &nbsp; <span style="color:#3b82f6">■</span> lateral &nbsp; dashed = brake −0.35 g / accel +0.30 g</div></section>
+  <section class="card"><h2>Events &amp; state changes</h2><div id="log"></div></section>
+  <section class="card"><h2>Console</h2><label><input type="checkbox" id="hideraw" checked style="flex:none;min-width:0"> hide raw/heartbeat lines</label><pre id="con"></pre>
+    <form id="f"><input id="cmd" placeholder="command, e.g. status" autocomplete="off"><button>Send</button></form>
+    <form onsubmit="return false"><button data-c="status">status</button><button data-c="raw 5">raw 5 Hz</button><button data-c="raw 2">raw 2 Hz</button><button data-c="nmea on">nmea on</button><button data-c="nmea off">nmea off</button><button data-c="cal">cal guide</button></form></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const S={hist:[],last:0};
+function kv(line){const o={};for(const p of line.split(' ')){const i=p.indexOf('=');if(i>0)o[p.slice(0,i)]=p.slice(i+1)}return o}
+const num=v=>v===undefined||v==='--'?null:parseFloat(v);
+const fmt=(v,d)=>v===null||isNaN(v)?'--':v.toFixed(d);
+const sg=v=>v===null?'--':(v>=0?'+':'')+v.toFixed(2)+' g';
+function gpsClass(s){return s==='FIX'?'ok':s==='NO_FIX'||s==='STALE'?'warn':'bad'}
+function raw(o){
+  S.last=Date.now();
+  $('kmh').textContent=fmt(num(o.kmh),1);
+  const c=num(o.crs);$('crs').textContent=c===null?'--':c.toFixed(0)+'° '+['N','NE','E','SE','S','SW','W','NW'][Math.round(c/45)%8];
+  $('alt').textContent=o.alt&&o.alt!=='--'?o.alt+' m':'--';
+  const u=o.utc;$('utc').textContent=u&&u.length===6?u.slice(0,2)+':'+u.slice(2,4)+':'+u.slice(4):'--';
+  const g=$('gps');g.textContent=o.gps||'--';g.className='pill '+gpsClass(o.gps);
+  $('sats').textContent=o.sats??'--';$('hdop').textContent=o.hdop??'--';
+  const la=num(o.lat_deg),lo=num(o.lon_deg);$('lat').textContent=fmt(la,6);$('lon').textContent=fmt(lo,6);
+  if(la!==null&&lo!==null){S.esp={la,lo,hdop:num(o.hdop),gps:o.gps};compare()}
+  const m=$('map');if(la!==null&&lo!==null){m.href=`https://www.openstreetmap.org/?mlat=${la}&mlon=${lo}#map=17/${la}/${lo}`;m.textContent='OpenStreetMap ↗'}else{m.textContent='--';m.removeAttribute('href')}
+  for(const a of['x','y','z']){const mv=num(o['mv'+a]),gv=num(o['g'+a]);$('a'+a).textContent=`${mv===null?'--':mv.toFixed(0)+' mV'} · ${sg(gv)}`;
+    const b=$('b'+a);if(mv!==null){b.style.left='0';b.style.width=Math.min(100,mv/33)+'%'}}
+  if(o.wifi!==undefined)wifiState(o.wifi==='1',o.cli);
+  const L=num(o.lon),T=num(o.lat);$('glon').textContent=sg(L);$('glat').textContent=sg(T);
+  S.hist.push([Date.now(),L,T]);while(S.hist.length&&S.hist[0][0]<Date.now()-30000)S.hist.shift();
+  drawBall(L,T);drawChart();
+}
+function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n)}
+function drawBall(L,T){const cv=$('ball'),x=cv.getContext('2d'),w=cv.width,r=w/2-10;x.clearRect(0,0,w,w);x.strokeStyle=css('--line');x.lineWidth=1;
+  for(const k of[0.25,0.5,1]){x.beginPath();x.arc(w/2,w/2,r*k,0,7);x.stroke()}x.beginPath();x.moveTo(w/2,8);x.lineTo(w/2,w-8);x.moveTo(8,w/2);x.lineTo(w-8,w/2);x.stroke();
+  x.fillStyle=css('--mut');x.font='10px sans-serif';x.fillText('accel',w/2+4,14);x.fillText('brake',w/2+4,w-6);x.fillText('L',4,w/2-4);x.fillText('R',w-12,w/2-4);x.fillText('1 g',w/2+r-14,w/2-4);
+  if(L===null||T===null)return;const px=w/2-Math.max(-1,Math.min(1,T))*r,py=w/2-Math.max(-1,Math.min(1,L))*r;
+  x.fillStyle=css('--acc');x.beginPath();x.arc(px,py,8,0,7);x.fill()}
+function drawChart(){const cv=$('chart');cv.width=cv.clientWidth;const x=cv.getContext('2d'),w=cv.width,h=cv.height,now=Date.now();x.clearRect(0,0,w,h);
+  const Y=g=>h/2-g*(h/2-6)/0.6;x.strokeStyle=css('--line');x.beginPath();x.moveTo(0,Y(0));x.lineTo(w,Y(0));x.stroke();
+  x.setLineDash([4,4]);x.strokeStyle=css('--mut');for(const t of[-0.35,0.30]){x.beginPath();x.moveTo(0,Y(t));x.lineTo(w,Y(t));x.stroke()}x.setLineDash([]);
+  for(const[i,col]of[[1,'#e5534b'],[2,'#3b82f6']]){x.strokeStyle=col;x.lineWidth=2;x.beginPath();let s=false;
+    for(const p of S.hist){if(p[i]===null)continue;const px=w-(now-p[0])/30000*w,py=Y(p[i]);s?x.lineTo(px,py):x.moveTo(px,py);s=true}x.stroke()}}
+const EVT=/^(event|gps |acc |wifi|cal|trip|level|oled|web|supply|.*boot ok)/;
+function tagOf(l){if(l.startsWith('event'))return['EVENT',l.includes('dropped')?'mut':'bad'];if(l.startsWith('gps'))return['GPS','warn'];if(l.startsWith('acc'))return['ACCEL',l.includes('FAULT')?'bad':'ok'];
+  if(l.startsWith('wifi'))return['WIFI','ok'];if(l.startsWith('cal')||l.startsWith('level'))return['CAL','ok'];if(l.startsWith('trip'))return['TRIP','mut'];return['INFO','mut']}
+function addLog(l){const d=document.createElement('div'),[t,c]=tagOf(l),tm=new Date().toLocaleTimeString();
+  d.innerHTML=`<span class="mut">${tm}</span> <span class="tag ${c}">${t}</span> `;d.appendChild(document.createTextNode(l));const lg=$('log');lg.prepend(d);while(lg.children.length>200)lg.lastChild.remove()}
+function addCon(l,cls){if($('hideraw').checked&&/^(raw |heartbeat)/.test(l))return;const c=$('con'),d=document.createElement('div');if(cls)d.className=cls;d.textContent=l;c.appendChild(d);
+  while(c.children.length>400)c.firstChild.remove();c.scrollTop=c.scrollHeight}
+// ---- reference location from the browser (navigator.geolocation) ----
+function hav(a1,o1,a2,o2){const R=6371000,r=Math.PI/180,da=(a2-a1)*r,dl=(o2-o1)*r;
+  const h=Math.sin(da/2)**2+Math.cos(a1*r)*Math.cos(a2*r)*Math.sin(dl/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function bearing(a1,o1,a2,o2){const r=Math.PI/180,y=Math.sin((o2-o1)*r)*Math.cos(a2*r),x=Math.cos(a1*r)*Math.sin(a2*r)-Math.sin(a1*r)*Math.cos(a2*r)*Math.cos((o2-o1)*r);
+  return (Math.atan2(y,x)/r+360)%360}
+const dm=m=>m<1000?m.toFixed(0)+' m':(m/1000).toFixed(2)+' km';
+function compare(){const b=S.br,e=S.esp;
+  if(e)$('epos').textContent=`${e.la.toFixed(6)}, ${e.lo.toFixed(6)} (${e.gps}${e.hdop!==null?', HDOP '+e.hdop:''})`;
+  if(!b||!e)return;
+  const d=hav(b.la,b.lo,e.la,e.lo),br=bearing(b.la,b.lo,e.la,e.lo);
+  $('bdist').textContent=dm(d);$('bbear').textContent=br.toFixed(0)+'° '+['N','NE','E','SE','S','SW','W','NW'][Math.round(br/45)%8];
+  // GPS error ≈ HDOP × ~5 m (consumer receiver); combine with the browser's own accuracy radius
+  const gpsErr=(e.hdop||10)*5,tol=Math.max(30,b.acc+gpsErr);
+  const v=$('bverd');v.textContent=d<=tol?`✅ agree (within ±${dm(tol)})`:d<=3*tol?`⚠️ roughly (${dm(d)} apart, tolerance ±${dm(tol)})`:`❌ far apart (${dm(d)}, tolerance ±${dm(tol)})`;
+  v.className=d<=tol?'ok':d<=3*tol?'warn':'bad'}
+function geo(){
+  if(!('geolocation' in navigator)){$('bpos').textContent='this browser has no location API';return}
+  $('bpos').textContent='asking for permission…';
+  navigator.geolocation.watchPosition(p=>{S.br={la:p.coords.latitude,lo:p.coords.longitude,acc:p.coords.accuracy};
+      $('bpos').textContent=`${S.br.la.toFixed(6)}, ${S.br.lo.toFixed(6)}`;$('bacc').textContent='± '+dm(S.br.acc);compare()},
+    err=>{$('bpos').textContent='unavailable: '+err.message+(err.code===1?' (allow location for this page / turn on Location Services)':'')},
+    {enableHighAccuracy:true,maximumAge:10000,timeout:20000})}
+$('geoBtn').onclick=geo;
+function wifiState(up,cli){const w=$('wifi');w.textContent=up?'AP on':'AP off';w.className='pill '+(up?'ok':'bad');if(cli!==undefined)$('wcli').textContent=cli}
+function wifiLine(l){
+  // wifi ap trip_tracker 192.168.4.1 pass=tt-xxxx [clients=n up=1]  |  wifi clients n  |  wifi ap failed, retry 60 s
+  let m=l.match(/^wifi ap (\S+) (\S+)(.*)$/);
+  if(m&&m[1]!=='failed,'){if(m[2].startsWith('ip='))m[2]=m[2].slice(3);const o=kv(m[3]);$('ssid').textContent=m[1];if(m[2]!=='--'){$('wip').textContent=m[2];$('wurl').textContent='http://'+m[2]}
+    if(o.pass)$('wpass').textContent=o.pass;wifiState(o.up!==undefined?o.up==='1':m[2]!=='--',o.clients);return}
+  if(/^wifi ap failed/.test(l)){wifiState(false);return}
+  m=l.match(/^wifi clients (\d+)/);if(m)$('wcli').textContent=m[1];
+}
+// ---- TFT mirror: replay the board's draw ops (tft F/R/r/L/C/c/T) on a 480x320 canvas ----
+// Font: Adafruit GFX classic 5x7 font (glcdfont.c, BSD licence, Adafruit Industries), same bytes the board uses.
+const GLCD=Uint8Array.from(atob('AAAAAAA+W09bPj5rT2s+HD58PhwYPH48GBxXfVccHF5/XhwAGDwYAP/nw+f/ABgkGAD/59vn/zBIOgYOJil5KSZAfwUFB0B/BSU/WjznPFp/PhwcCAgcHD5/FCJ/IhRfXwBfXwYJfwF/AGaJlWpgYGBgYJSi/6KUCAR+BAgQIH4gEAgIKhwICBwqCAgeEBAQEAweDB4MMDg+ODAGDj4OBgAAAAAAAABfAAAABwAHABR/FH8UJCp/KhIjEwhkYjZJViBQAAgHAwAAHCJBAABBIhwAKhx/HCoICD4ICACAcDAACAgICAgAAGBgACAQCAQCPlFJRT4AQn9AAHJJSUlGIUFJTTMYFBJ/ECdFRUU5PEpJSTFBIREJBzZJSUk2RklJKR4AABQAAABANAAAAAgUIkEUFBQUFABBIhQIAgFZCQY+QV1ZTnwSERJ8f0lJSTY+QUFBIn9BQUE+f0lJSUF/CQkJAT5BQVFzfwgICH8AQX9BACBAQT8BfwgUIkF/QEBAQH8CHAJ/fwQIEH8+QUFBPn8JCQkGPkFRIV5/CRkpRiZJSUkyAwF/AQM/QEBAPx8gQCAfP0A4QD9jFAgUYwMEeAQDYVlJTUMAf0FBQQIECBAgAEFBQX8EAgECBEBAQEBAAAMHCAAgVFR4QH8oREQ4OERERCg4REQofzhUVFQYAAh+CQIYpKSceH8IBAR4AER9QAAgQEA9AH8QKEQAAEF/QAB8BHgEeHwIBAR4OERERDj8GCQkGBgkJBj8fAgEBAhIVFRUJAQEP0QkPEBAIHwcIEAgHDxAMEA8RCgQKERMkJCQfERkVExEAAg2QQAAAHcAAABBNggAAgECBAI8JiMmPB6hoWESOkBAIHo4VFRVWSFVVXlBIlRUeEIhVVR4QCBUVXlADB5SchI5VVVVWTlUVFRZOVVUVFgAAEV8QQACRX1CAAFFfEB9EhESffAoJSjwfFRVRQAgVFR8VHwKCX9JMklJSTI6REREOjJKSEgwOkFBIXo6QkAgeACdoKB9PUJCQj09QEBAPTwk/yQkSH5JQ2YrL/wvK/8JKfYgwIh+CQMgVFR5QQAARH1BMEhISjI4QEAiegB6CgpyfQ0ZMX0mKSkvKCYpKSkmMEhNQCA4CAgICAgICAg4LxDIrLovECg0+gAAewAACBQqFCIiFCoUCFUAVQBVqlWqVar/Vf9V/wAAAP8AEBAQ/wAUFBT/ABAQ/wD/EBDwEPAUFBT8ABQU9wD/AAD/AP8UFPQE/BQUFxAfEBAfEB8UFBQfABAQEPAAAAAAHxAQEBAfEBAQEPAQAAAA/xAQEBAQEBAQEP8QAAAA/xQAAP8A/wAAHxAXAAD8BPQUFBcQFxQU9AT0AAD/APcUFBQUFBQU9wD3FBQUFxQQEB8QHxQUFPQUEBDwEPAAAB8QHwAAAB8UAAAA/BQAAPAQ8BAQ/xD/FBQU/xQQEBAfAAAAAPAQ///////w8PDw8P///wAAAAAA//8PDw8PDzhERDhE/EpKSjR+AgIGBgJ+An4CY1VJQWM4REQ8BEB+IB4gBgJ+AgKZpeelmRwqSSocTHIBckwwSk1NMDBIeEgwvGJaRj0+SUlJAH4BAQF+KioqKipERF9EREBRSkRAQERKUUAAAP8BA+CA/wAACAhrawg2EjYkNgYPCQ8GAAAYGAAAABAQADBA/wEBAB8BAR4AGR0XEgA8PDw8AAAAAAA='),ch=>ch.charCodeAt(0));
+const T={cv:null,x:null,ops:0,last:0};
+function c565(h){const v=parseInt(h,16),r=(v>>11)&31,g=(v>>5)&63,b=v&31;return `rgb(${r*255/31|0},${g*255/63|0},${b*255/31|0})`}
+function tftInit(){T.cv=$('tft');T.x=T.cv.getContext('2d');T.x.imageSmoothingEnabled=false}
+function px(x,y,w,h,col){T.x.fillStyle=col;T.x.fillRect(x,y,w,h)}
+function drawChar(x,y,ch,fg,bg,sx,sy){let c=ch.charCodeAt(0)&255;if(c>=176)c++;if(c>255)return;
+  for(let i=0;i<6;i++){const line=i<5?GLCD[c*5+i]:0;
+    for(let j=0;j<8;j++){if(line>>j&1)px(x+i*sx,y+j*sy,sx,sy,fg);else if(bg)px(x+i*sx,y+j*sy,sx,sy,bg)}}}
+// Pixel-exact Adafruit_GFX primitives (no anti-aliasing, so erase-by-redraw leaves no ghosts)
+function vline(x,y,h,col){if(h>0)px(x,y,1,h,col)}
+function lineP(x0,y0,x1,y1,col){const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx+dy;
+  for(;;){px(x0,y0,1,1,col);if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx}if(e2<=dx){e+=dx;y0+=sy}}}
+function circle(x0,y0,r,col,fill){
+  if(fill){vline(x0,y0-r,2*r+1,col);let f=1-r,dx=1,dy=-2*r,x=0,y=r,pxx=x,pyy=y;const d=1;
+    while(x<y){if(f>=0){y--;dy+=2;f+=dy}x++;dx+=2;f+=dx;
+      if(x<y+1){vline(x0+x,y0-y,2*y+d,col);vline(x0-x,y0-y,2*y+d,col)}
+      if(y!==pyy){vline(x0+pyy,y0-pxx,2*pxx+d,col);vline(x0-pyy,y0-pxx,2*pxx+d,col);pyy=y}pxx=x}return}
+  let f=1-r,dx=1,dy=-2*r,x=0,y=r;px(x0,y0+r,1,1,col);px(x0,y0-r,1,1,col);px(x0+r,y0,1,1,col);px(x0-r,y0,1,1,col);
+  while(x<y){if(f>=0){y--;dy+=2;f+=dy}x++;dx+=2;f+=dx;
+    for(const[a,b]of[[x,y],[-x,y],[x,-y],[-x,-y],[y,x],[-y,x],[y,-x],[-y,-x]])px(x0+a,y0+b,1,1,col)}}
+function tftOp(l){if(!T.x)tftInit();const p=l.split(' ');const op=p[1],n=i=>parseInt(p[i],10);T.ops++;T.last=Date.now();
+  switch(op){
+    case 'F':px(0,0,480,320,c565(p[2]));break;
+    case 'R':px(n(2),n(3),n(4),n(5),c565(p[6]));break;
+    case 'r':{const X=n(2),Y=n(3),W=n(4),H=n(5),c=c565(p[6]);px(X,Y,W,1,c);px(X,Y+H-1,W,1,c);px(X,Y,1,H,c);px(X+W-1,Y,1,H,c);break}
+    case 'L':lineP(n(2),n(3),n(4),n(5),c565(p[6]));break;
+    case 'C':circle(n(2),n(3),n(4),c565(p[5]),false);break;
+    case 'c':circle(n(2),n(3),n(4),c565(p[5]),true);break;
+    case 'T':{let x=n(2);const y=n(3),sx=n(4),sy=n(5),fg=c565(p[6]),bg=p[7]==='-'?null:c565(p[7]);
+      const text=l.split(' ').slice(8).join(' ');for(const ch of text){drawChar(x,y,ch,fg,bg,sx,sy);x+=6*sx}break}
+  }}
+$('tftsync').onclick=()=>send('tft sync');
+setInterval(()=>{if(!T.ops)return;const a=(Date.now()-T.last)/1000;$('tftinfo').textContent=`${T.ops} draw ops received · last update ${a<1?'just now':a.toFixed(0)+' s ago'}`},1000);
+// ---- satellites from GSV/GSA (needs `nmea on`) ----
+const SAT={view:{},used:new Set(),mode:'--',t0:Date.now(),firstHeard:null,gsvAt:0};
+function nmeaLine(l){const m=l.match(/^nmea!? (\$G[PN](GSV|GSA|RMC|GGA)),?(.*?)(\*..)?$/);if(!m)return;const f=m[3].split(',');
+  if(m[2]==='GSV'){const part=+f[1];if(part===1)SAT.next={};SAT.next=SAT.next||{};
+    for(let i=3;i+3<f.length+1;i+=4){const prn=f[i];if(!prn)continue;SAT.next[prn]={el:+f[i+1]||0,az:+f[i+2]||0,snr:f[i+3]===''||f[i+3]===undefined?null:+f[i+3]}}
+    if(part===+f[0]){SAT.view=SAT.next;SAT.next=null;SAT.gsvAt=Date.now();drawSats()}}
+  else if(m[2]==='GSA'){SAT.mode=f[1]==='3'?'3D fix':f[1]==='2'?'2D fix':'no fix';SAT.used=new Set(f.slice(2,14).filter(Boolean));drawSats()}}
+function drawSats(){const cv=$('satbars');cv.width=cv.clientWidth;const x=cv.getContext('2d'),w=cv.width,h=cv.height;x.clearRect(0,0,w,h);
+  const ids=Object.keys(SAT.view).sort((a,b)=>a-b),heard=ids.filter(k=>SAT.view[k].snr>0),strong=heard.filter(k=>SAT.view[k].snr>=30);
+  const blind=ids.length&&ids.every(k=>!SAT.view[k].el&&!SAT.view[k].az);
+  if(heard.length&&!SAT.firstHeard)SAT.firstHeard=Date.now();
+  const best=heard.length?Math.max(...heard.map(k=>SAT.view[k].snr)):0;
+  $('satsum').innerHTML=`<b>${ids.length}</b> on search list · <b>${heard.length}</b> heard · <b>${strong.length}</b> strong (≥30 dB) · best <b>${best||'--'} dB</b> · GPS says <b>${SAT.mode}</b>`+
+    (blind?' · <span class="warn">cold start: searching blind (no satellite positions yet)</span>':'')+
+    (heard.length<4?` · <span class="warn">need ${4-heard.length} more satellite(s) — go outside / window</span>`:'');
+  const Y=d=>h-14-Math.min(50,d)/50*(h-24),bw=Math.max(8,Math.min(28,w/Math.max(1,ids.length)-6));
+  x.strokeStyle=css('--line');x.setLineDash([3,3]);x.beginPath();x.moveTo(0,Y(30));x.lineTo(w,Y(30));x.stroke();x.setLineDash([]);
+  x.fillStyle=css('--mut');x.font='10px sans-serif';x.fillText('30 dB',2,Y(30)-2);
+  ids.forEach((k,i)=>{const v=SAT.view[k],X=6+i*(bw+6),d=v.snr||0;
+    x.fillStyle=SAT.used.has(k)?'#2da44e':d>=30?'#3b82f6':d>0?'#d29922':css('--line');x.fillRect(X,Y(d||2),bw,h-14-Y(d||2));
+    x.fillStyle=css('--mut');x.fillText(k,X,h-2);if(d)x.fillText(d,X,Y(d)-2)})}
+$('satOn').onclick=()=>send('nmea on');$('satOff').onclick=()=>send('nmea off');
+function line(l){if(l.startsWith('nmea')){nmeaLine(l);if($('hideraw').checked)return}if(l.startsWith('tft ')&&/^tft [FRrLCcT] /.test(l)){tftOp(l);return}if(l.startsWith('raw '))raw(kv(l));else{if(l.startsWith('wifi'))wifiLine(l);if(EVT.test(l))addLog(l)}addCon(l)}
+const es=new EventSource('/events');
+es.onmessage=e=>{const m=JSON.parse(e.data);if(m.k==='line')line(m.t);else if(m.k==='sent')addCon('> '+m.t,'ok');
+  else if(m.k==='status'){const s=JSON.parse(m.t),c=$('conn'),opening=!s.connected&&/opening/.test(s.error||'');
+    c.textContent=s.connected?'connected':opening?'opening…':'disconnected';c.className='pill '+(s.connected?'ok':opening?'warn':'bad');
+    $('src').textContent=(s.source||'')+(s.error?' — '+s.error:'');
+    if(s.connected&&!S.asked){S.asked=1;setTimeout(()=>send('wifi'),800);setTimeout(()=>send('tft sync'),1600)}   // fill the WiFi card once per connection
+    if(!s.connected)S.asked=0;
+    if(s.log)$('logdl').title='Saved on the laptop: '+s.log}};
+es.onerror=()=>{const c=$('conn');c.textContent='server offline';c.className='pill bad'};
+function send(c){fetch('/cmd',{method:'POST',body:c})}
+$('f').onsubmit=e=>{e.preventDefault();const v=$('cmd').value.trim();if(v)send(v);$('cmd').value=''};
+document.querySelectorAll('button[data-c]').forEach(b=>b.onclick=()=>send(b.dataset.c));
+setInterval(()=>{const a=S.last?((Date.now()-S.last)/1000):null;$('age').textContent=a===null?'no data yet':a<2?'live':`last data ${a.toFixed(0)} s ago`},500);
+drawBall(null,null);
+</script>
+</body>
+</html>

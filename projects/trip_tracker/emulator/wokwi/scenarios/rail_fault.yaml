@@ -1,0 +1,9 @@
+# X axis pot to 0 V -> FAULT_RAIL on x.
+name: 'trip_tracker rail fault'
+version: 1
+author: 'maskeynihal'
+steps:
+  - wait-serial: 'trip_tracker boot ok'
+  - delay: 1000ms
+  - set-control: { part-id: accx, name: position, value: 0 }
+  - wait-serial: 'FAULT_RAIL axis=x'

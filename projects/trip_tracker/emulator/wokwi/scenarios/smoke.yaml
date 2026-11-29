@@ -1,0 +1,8 @@
+# Boot, no rail fault with pots at 1650/1650/1980 mV (value 512/512/614), GPS fix.
+name: 'trip_tracker smoke'
+version: 1
+author: 'maskeynihal'
+steps:
+  - wait-serial: 'trip_tracker boot ok'
+  - wait-serial: 'gps NO_DATA -> '
+  - wait-serial: 'fix lat=27.71'
